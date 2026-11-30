@@ -29,6 +29,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.github.umer0586.sensagram.data.model.MainMode
 import com.github.umer0586.sensagram.data.model.Setting
 import com.github.umer0586.sensagram.data.model.toDeviceSensor
 import kotlinx.coroutines.CoroutineDispatcher
@@ -55,6 +56,7 @@ class SettingsRepositoryImp(
     private val KEY_SAMPLING_RATE = intPreferencesKey("SAMPLING_RATE")
     private val KEY_STREAM_ON_BOOT = booleanPreferencesKey("STREAM_ON_BOOT")
     private val KEY_GPS_STREAMING = booleanPreferencesKey("GPS_STREAMING")
+    private val KEY_MAIN_MODE = stringPreferencesKey("MAIN_MODE")
 
     private val DEFAULT_IP = "127.0.0.1"
     private val DEFAULT_PORT = 8080
@@ -70,6 +72,7 @@ class SettingsRepositoryImp(
             pref[KEY_SAMPLING_RATE] = setting.samplingRate
             pref[KEY_STREAM_ON_BOOT] = setting.streamOnBoot
             pref[KEY_GPS_STREAMING] = setting.gpsStreaming
+            pref[KEY_MAIN_MODE] = setting.mainMode.wireName
 
         }
     }
@@ -84,7 +87,8 @@ class SettingsRepositoryImp(
                 } ?: emptyList(),
                 samplingRate = pref[KEY_SAMPLING_RATE] ?: DEFAULT_SAMPLING_RATE,
                 streamOnBoot = pref[KEY_STREAM_ON_BOOT] ?: DEFAULT_STREAM_ON_BOOT,
-                gpsStreaming = pref[KEY_GPS_STREAMING] ?: DEFAULT_GPS_STREAMING
+                gpsStreaming = pref[KEY_GPS_STREAMING] ?: DEFAULT_GPS_STREAMING,
+                mainMode = MainMode.fromWireName(pref[KEY_MAIN_MODE])
 
             )
         }.flowOn(ioDispatcher)
@@ -96,6 +100,9 @@ class SettingsRepositoryImp(
                 ignoreCase = true
             )
         }
+
+    }
+}
 
     }
 }

@@ -122,6 +122,31 @@ class SensorStreamer(
         disableGPSStreaming()
     }
 
+    /**
+     * 下发控制报文（JSON 字符串），复用现有 UDP socket，目标与传感器数据一致。
+     * 流未开启或 socket 已关闭时直接忽略（不发送）。
+     * 发送在传感器回调所在的 HandlerThread 上执行，避免主线程网络操作异常。
+     */
+    fun sendCommand(jsonCommand: String) {
+        if (!isStreaming || datagramSocket.isClosed)
+            return
+
+        handler.post {
+            val bytes = jsonCommand.toByteArray()
+            val packet = DatagramPacket(
+                bytes,
+                bytes.size,
+                InetAddress.getByName(address),
+                portNo
+            )
+            try {
+                datagramSocket.send(packet)
+            } catch (e: Exception) {
+                onError?.invoke(e)
+            }
+        }
+    }
+
     fun onStreamingStarted(callBack: ((StreamingInfo) -> Unit)?) {
         onStart = callBack
     }

@@ -5,6 +5,7 @@ const val DEFAULT_PORT = 8080
 const val DEFAULT_SAMPLING_RATE = 20000
 const val DEFAULT_STREAM_ON_BOOT = false
 const val DEFAULT_GPS_STREAMING = false
+val DEFAULT_MAIN_MODE = MainMode.SPEED
 
 data class Setting(
     val ipAddress : String = DEFAULT_IP,
@@ -13,4 +14,5 @@ data class Setting(
     val samplingRate : Int = DEFAULT_SAMPLING_RATE,
     val streamOnBoot : Boolean = DEFAULT_STREAM_ON_BOOT,
     val gpsStreaming : Boolean = DEFAULT_GPS_STREAMING,
+    val mainMode : MainMode = DEFAULT_MAIN_MODE,
 )

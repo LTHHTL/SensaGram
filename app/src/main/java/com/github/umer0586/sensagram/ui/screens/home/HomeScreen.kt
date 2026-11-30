@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -54,7 +55,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.github.umer0586.sensagram.data.model.MainMode
 import com.github.umer0586.sensagram.data.streamer.StreamingInfo
+import com.github.umer0586.sensagram.ui.components.CradleControlPanel
+import com.github.umer0586.sensagram.ui.components.MainModeTabs
 import com.github.umer0586.sensagram.ui.components.StreamControllerButton
 import com.github.umer0586.sensagram.ui.theme.SensaGramTheme
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
@@ -98,61 +102,133 @@ fun HomeScreenContent(
     postNotificationPermissionState: PermissionState? = null
 ) {
 
-    Box(
-        modifier = Modifier.fillMaxSize()
-    ){
+    // 区块 3：原生 Stream 按钮，组件与行为保持不变（开流 / 停流）。
+    val streamButton: @Composable (Modifier) -> Unit = { buttonModifier ->
+        StreamControllerButton(
+            modifier = buttonModifier,
+            isStreaming = uiState.isStreaming,
+            onStartSubmit = {
 
-        AnimatedVisibility(
-            visible = uiState.isStreaming,
-            modifier = Modifier
-                .then(
-                    if (landscapeMode) Modifier.align(Alignment.CenterStart).padding(start = 50.dp)
-                    else Modifier.align(Alignment.TopCenter).padding(top = 30.dp)
-                ),
-            enter = slideInVertically(
-                initialOffsetY = { it / 2 }
-            )
-        ) {
-            uiState.streamingInfo?.let {
-                val count = uiState.selectedSensorsCount
-                InfoCard(
-                    modifier = Modifier.testTag("InfoCard"),
-                    text = "sending data to\n${it.address}:${it.portNo}",
-                    warningText = if (count == 0) "No Sensor Selected" else null,
-                    successText = if (count !=0 ) "$count sensor${if(count > 1) "s" else ""} selected" else null
-                )
-            }
-        }
-
-
-            StreamControllerButton(
-                modifier = Modifier
-                    .then(
-                        if (landscapeMode && uiState.isStreaming)
-                            Modifier.align(Alignment.CenterEnd).padding(end = 50.dp)
-                        else Modifier.align(Alignment.Center)
-                    ),
-                isStreaming = uiState.isStreaming,
-                onStartSubmit = {
-
-                    // Android 13 introduced a runtime permission for posting notifications,
-                    // requiring that apps ask for this permission and users have to explicitly grant it, otherwise notifications will not be visible.
-                    //
-                    // Whether user grant this permission or not we will start service anyway
-                    // If permission is not granted foreground notification will not be shown
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        postNotificationPermissionState?.launchPermissionRequest()
-                    }
+                // Android 13 introduced a runtime permission for posting notifications,
+                // requiring that apps ask for this permission and users have to explicitly grant it, otherwise notifications will not be visible.
+                //
+                // Whether user grant this permission or not we will start service anyway
+                // If permission is not granted foreground notification will not be shown
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    postNotificationPermissionState?.launchPermissionRequest()
+                }
 
                 onUiEvent(HomeScreenEvent.OnStartSubmit)
             },
             onStopSubmit = { onUiEvent(HomeScreenEvent.OnStopSubmit) }
+        )
+    }
 
+    Column(modifier = Modifier.fillMaxSize()) {
+
+        // 区块 1：顶层主模式 Tab（4 选 1，互斥）
+        MainModeTabs(
+            selectedMode = uiState.mainMode,
+            onModeSelected = { onUiEvent(HomeScreenEvent.OnModeSelected(it)) }
         )
 
+        AnimatedVisibility(
+            visible = uiState.isStreaming,
+            enter = slideInVertically(
+                initialOffsetY = { it / 2 }
+            )
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 20.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                uiState.streamingInfo?.let {
+                    val count = uiState.selectedSensorsCount
+                    InfoCard(
+                        modifier = Modifier.testTag("InfoCard"),
+                        text = "sending data to\n${it.address}:${it.portNo}",
+                        warningText = if (count == 0) "No Sensor Selected" else null,
+                        successText = if (count != 0) "$count sensor${if (count > 1) "s" else ""} selected" else null
+                    )
+                }
+            }
+        }
+
+        if (landscapeMode) {
+            // 横屏：动态面板在左，Stream 按钮在右
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ModePanel(uiState = uiState, onUiEvent = onUiEvent)
+                }
+                streamButton(Modifier.padding(end = 40.dp))
+            }
+        } else {
+            // 竖屏：动态面板居中，Stream 按钮在底部
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                ModePanel(uiState = uiState, onUiEvent = onUiEvent)
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 30.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                streamButton(Modifier)
+            }
+        }
     }
 
 
+}
+
+/**
+ * 区块 2：动态面板。
+ * 速度 / 位置 / 推拉：仅展示说明文字，无任何按钮；
+ * 摇篮复现：4 个独立按钮，Stream 关闭时置灰。
+ */
+@Composable
+private fun ModePanel(
+    uiState: HomeScreenUiState,
+    onUiEvent: (HomeScreenEvent) -> Unit
+) {
+    if (uiState.mainMode == MainMode.CRADLE) {
+        CradleControlPanel(
+            streamOpen = uiState.isStreaming,
+            onCommand = { onUiEvent(HomeScreenEvent.OnCradleCommand(it)) }
+        )
+    } else {
+        Text(
+            modifier = Modifier
+                .padding(24.dp)
+                .testTag("ModeDescription"),
+            text = mainModeDescription(uiState.mainMode),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyLarge
+        )
+    }
+}
+
+private fun mainModeDescription(mode: MainMode): String = when (mode) {
+    MainMode.SPEED -> "当前模式：速度控制。点击 Stream 下发控制指令。"
+    MainMode.POSITION -> "当前模式：位置控制。点击 Stream 下发控制指令。"
+    MainMode.PUSH_PULL -> "当前模式：推拉模式。点击 Stream 下发触发指令。"
+    MainMode.CRADLE -> ""
 }
 
 @Composable

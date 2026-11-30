@@ -27,12 +27,16 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.github.umer0586.sensagram.data.model.ControlCommand
+import com.github.umer0586.sensagram.data.model.CradleCommand
+import com.github.umer0586.sensagram.data.model.MainMode
 import com.github.umer0586.sensagram.data.repository.SettingsRepositoryImp
 import com.github.umer0586.sensagram.data.service.SensorStreamingService
 import com.github.umer0586.sensagram.data.service.StreamingServiceBindHelper
 import com.github.umer0586.sensagram.data.streamer.StreamingInfo
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -40,12 +44,15 @@ import kotlinx.coroutines.launch
 data class HomeScreenUiState(
     val isStreaming: Boolean = false,
     val streamingInfo: StreamingInfo? = null,
-    val selectedSensorsCount : Int = 0
+    val selectedSensorsCount : Int = 0,
+    val mainMode: MainMode = MainMode.SPEED
 )
 
 sealed interface HomeScreenEvent {
     data object OnStartSubmit : HomeScreenEvent
     data object OnStopSubmit : HomeScreenEvent
+    data class OnModeSelected(val mode: MainMode) : HomeScreenEvent
+    data class OnCradleCommand(val command: CradleCommand) : HomeScreenEvent
 }
 
 
@@ -74,7 +81,8 @@ class HomeScreenViewModel(application: Application) : AndroidViewModel(applicati
                 val selectedSensorsCount = settings.selectedSensors.count() + if (settings.gpsStreaming) 1 else 0
                 _uiState.update {
                     it.copy(
-                        selectedSensorsCount = selectedSensorsCount
+                        selectedSensorsCount = selectedSensorsCount,
+                        mainMode = settings.mainMode
                     )
                 }
             }
@@ -147,6 +155,26 @@ class HomeScreenViewModel(application: Application) : AndroidViewModel(applicati
                 Log.d(TAG, "stopping foreground service")
                 sensorStreamingService.stopStreaming()
                 //applicationContext.stopService(Intent(applicationContext, StreamingService::class.java))
+            }
+            is HomeScreenEvent.OnModeSelected -> {
+                // 顶层模式互斥切换：正在推流时先下发停止报文，终止设备正在执行的动作；
+                // Stream 关闭时不发报文（socket 已关闭），仅更新并持久化模式。
+                if (event.mode != _uiState.value.mainMode) {
+                    if (_uiState.value.isStreaming && ::sensorStreamingService.isInitialized) {
+                        sensorStreamingService.sendCommand(ControlCommand.stop())
+                    }
+                    viewModelScope.launch {
+                        val current = settingsRepository.setting.first()
+                        settingsRepository.saveSetting(current.copy(mainMode = event.mode))
+                    }
+                }
+            }
+            is HomeScreenEvent.OnCradleCommand -> {
+                // 点击 = 直接下发报文，不做互斥 / 状态校验，设备端负责冲突与状态管理。
+                // UI 层已保证 Stream 关闭时按钮不可点击；此处仅防服务未绑定。
+                if (::sensorStreamingService.isInitialized) {
+                    sensorStreamingService.sendCommand(ControlCommand.cradle(event.command))
+                }
             }
         }
     }

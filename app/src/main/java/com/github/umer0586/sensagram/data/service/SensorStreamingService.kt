@@ -31,6 +31,8 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.github.umer0586.sensagram.MainActivity
 import com.github.umer0586.sensagram.R
+import com.github.umer0586.sensagram.data.model.ControlCommand
+import com.github.umer0586.sensagram.data.model.MainMode
 import com.github.umer0586.sensagram.data.model.toSensors
 import com.github.umer0586.sensagram.data.repository.SettingsRepositoryImp
 import com.github.umer0586.sensagram.data.streamer.SensorStreamer
@@ -185,6 +187,20 @@ class SensorStreamingService : Service() {
 
         sensorStreamer?.startStreaming()
 
+        // 速度 / 位置 / 推拉：开流成功后按当前主模式自动下发控制报文（无预设参数）。
+        // 摇篮复现：只开流，不自动下发报文，等待用户点击子按钮。
+        if (settings.mainMode != MainMode.CRADLE) {
+            sensorStreamer?.sendCommand(ControlCommand.mainMode(settings.mainMode))
+        }
+
+    }
+
+    /**
+     * 供绑定客户端（ViewModel）下发控制报文：停止 / 摇篮子指令等。
+     * 流未开启时 SensorStreamer 内部会直接忽略。
+     */
+    fun sendCommand(jsonCommand: String) {
+        sensorStreamer?.sendCommand(jsonCommand)
     }
 
     override fun onDestroy() {
