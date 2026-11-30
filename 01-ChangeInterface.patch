@@ -1,0 +1,866 @@
+diff --git a/app/src/main/java/com/github/umer0586/sensagram/data/model/ControlCommand.kt b/app/src/main/java/com/github/umer0586/sensagram/data/model/ControlCommand.kt
+new file mode 100644
+index 0000000..a571176
+--- /dev/null
++++ b/app/src/main/java/com/github/umer0586/sensagram/data/model/ControlCommand.kt
+@@ -0,0 +1,59 @@
++/*
++ *     This file is a part of SensaGram (https://www.github.com/UmerCodez/SensaGram)
++ *     Copyright (C) 2024 Umer Farooq (umerfarooq2383@gmail.com)
++ *
++ *     SensaGram is free software: you can redistribute it and/or modify
++ *     it under the terms of the GNU General Public License as published by
++ *     the Free Software Foundation, either version 3 of the License, or
++ *     (at your option) any later version.
++ *
++ *     SensaGram is distributed in the hope that it will be useful,
++ *     but WITHOUT ANY WARRANTY; without even the implied warranty of
++ *     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ *     GNU General Public License for more details.
++ *
++ *     You should have received a copy of the GNU General Public License
++ *     along with SensaGram.  If not, see <https://www.gnu.org/licenses/>.
++ *
++ */
++
++package com.github.umer0586.sensagram.data.model
++
++import com.github.umer0586.sensagram.data.util.JsonUtil
++
++/**
++ * 摇篮复现的 4 个子指令。点击按钮直接下发对应报文，
++ * App 不做互斥 / 状态流转，冲突与状态管理由设备端负责。
++ */
++enum class CradleCommand(val cmd: String) {
++    RECORD("cradle_record"),
++    MANUAL("cradle_manual"),
++    REPLAY("cradle_replay"),
++    STOP_REPLAY("cradle_stop_replay")
++}
++
++/**
++ * 控制报文组装。JSON 格式，经现有 UDP socket 发往与传感器数据相同的目标地址。
++ * 速度 / 位置 / 推拉模式不带预设参数，报文只含 type 与 cmd 两个字段。
++ *
++ * 示例：
++ * {"type":"command","cmd":"stop"}
++ * {"type":"command","cmd":"speed"}
++ * {"type":"command","cmd":"cradle_record"}
++ */
++object ControlCommand {
++
++    fun stop(): String = build("stop")
++
++    fun mainMode(mode: MainMode): String = build(mode.wireName)
++
++    fun cradle(command: CradleCommand): String = build(command.cmd)
++
++    private fun build(cmd: String): String =
++        JsonUtil.toJSON(
++            mapOf(
++                "type" to "command",
++                "cmd" to cmd
++            )
++        )
++}
+diff --git a/app/src/main/java/com/github/umer0586/sensagram/data/model/MainMode.kt b/app/src/main/java/com/github/umer0586/sensagram/data/model/MainMode.kt
+new file mode 100644
+index 0000000..30eccd5
+--- /dev/null
++++ b/app/src/main/java/com/github/umer0586/sensagram/data/model/MainMode.kt
+@@ -0,0 +1,36 @@
++/*
++ *     This file is a part of SensaGram (https://www.github.com/UmerCodez/SensaGram)
++ *     Copyright (C) 2024 Umer Farooq (umerfarooq2383@gmail.com)
++ *
++ *     SensaGram is free software: you can redistribute it and/or modify
++ *     it under the terms of the GNU General Public License as published by
++ *     the Free Software Foundation, either version 3 of the License, or
++ *     (at your option) any later version.
++ *
++ *     SensaGram is distributed in the hope that it will be useful,
++ *     but WITHOUT ANY WARRANTY; without even the implied warranty of
++ *     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ *     GNU General Public License for more details.
++ *
++ *     You should have received a copy of the GNU General Public License
++ *     along with SensaGram.  If not, see <https://www.gnu.org/licenses/>.
++ *
++ */
++
++package com.github.umer0586.sensagram.data.model
++
++/**
++ * 顶层主模式（4 选 1，互斥）。
++ * wireName 用于组装下发给设备的报文以及 DataStore 持久化。
++ */
++enum class MainMode(val wireName: String) {
++    SPEED("speed"),
++    POSITION("position"),
++    PUSH_PULL("push_pull"),
++    CRADLE("cradle");
++
++    companion object {
++        fun fromWireName(name: String?): MainMode =
++            entries.firstOrNull { it.wireName == name } ?: SPEED
++    }
++}
+diff --git a/app/src/main/java/com/github/umer0586/sensagram/data/model/Setting.kt b/app/src/main/java/com/github/umer0586/sensagram/data/model/Setting.kt
+index 4f296aa..e264f82 100644
+--- a/app/src/main/java/com/github/umer0586/sensagram/data/model/Setting.kt
++++ b/app/src/main/java/com/github/umer0586/sensagram/data/model/Setting.kt
+@@ -5,6 +5,7 @@ const val DEFAULT_PORT = 8080
+ const val DEFAULT_SAMPLING_RATE = 20000
+ const val DEFAULT_STREAM_ON_BOOT = false
+ const val DEFAULT_GPS_STREAMING = false
++val DEFAULT_MAIN_MODE = MainMode.SPEED
+ 
+ data class Setting(
+     val ipAddress : String = DEFAULT_IP,
+@@ -13,4 +14,5 @@ data class Setting(
+     val samplingRate : Int = DEFAULT_SAMPLING_RATE,
+     val streamOnBoot : Boolean = DEFAULT_STREAM_ON_BOOT,
+     val gpsStreaming : Boolean = DEFAULT_GPS_STREAMING,
++    val mainMode : MainMode = DEFAULT_MAIN_MODE,
+ )
+\ No newline at end of file
+diff --git a/app/src/main/java/com/github/umer0586/sensagram/data/repository/SettingsRepositoryImp.kt b/app/src/main/java/com/github/umer0586/sensagram/data/repository/SettingsRepositoryImp.kt
+index f42aec7..727da8e 100644
+--- a/app/src/main/java/com/github/umer0586/sensagram/data/repository/SettingsRepositoryImp.kt
++++ b/app/src/main/java/com/github/umer0586/sensagram/data/repository/SettingsRepositoryImp.kt
+@@ -29,6 +29,7 @@ import androidx.datastore.preferences.core.edit
+ import androidx.datastore.preferences.core.intPreferencesKey
+ import androidx.datastore.preferences.core.stringPreferencesKey
+ import androidx.datastore.preferences.preferencesDataStore
++import com.github.umer0586.sensagram.data.model.MainMode
+ import com.github.umer0586.sensagram.data.model.Setting
+ import com.github.umer0586.sensagram.data.model.toDeviceSensor
+ import kotlinx.coroutines.CoroutineDispatcher
+@@ -55,6 +56,7 @@ class SettingsRepositoryImp(
+     private val KEY_SAMPLING_RATE = intPreferencesKey("SAMPLING_RATE")
+     private val KEY_STREAM_ON_BOOT = booleanPreferencesKey("STREAM_ON_BOOT")
+     private val KEY_GPS_STREAMING = booleanPreferencesKey("GPS_STREAMING")
++    private val KEY_MAIN_MODE = stringPreferencesKey("MAIN_MODE")
+ 
+     private val DEFAULT_IP = "127.0.0.1"
+     private val DEFAULT_PORT = 8080
+@@ -70,6 +72,7 @@ class SettingsRepositoryImp(
+             pref[KEY_SAMPLING_RATE] = setting.samplingRate
+             pref[KEY_STREAM_ON_BOOT] = setting.streamOnBoot
+             pref[KEY_GPS_STREAMING] = setting.gpsStreaming
++            pref[KEY_MAIN_MODE] = setting.mainMode.wireName
+ 
+         }
+     }
+@@ -84,7 +87,8 @@ class SettingsRepositoryImp(
+                 } ?: emptyList(),
+                 samplingRate = pref[KEY_SAMPLING_RATE] ?: DEFAULT_SAMPLING_RATE,
+                 streamOnBoot = pref[KEY_STREAM_ON_BOOT] ?: DEFAULT_STREAM_ON_BOOT,
+-                gpsStreaming = pref[KEY_GPS_STREAMING] ?: DEFAULT_GPS_STREAMING
++                gpsStreaming = pref[KEY_GPS_STREAMING] ?: DEFAULT_GPS_STREAMING,
++                mainMode = MainMode.fromWireName(pref[KEY_MAIN_MODE])
+ 
+             )
+         }.flowOn(ioDispatcher)
+@@ -97,5 +101,8 @@ class SettingsRepositoryImp(
+             )
+         }
+ 
++    }
++}
++
+     }
+ }
+\ No newline at end of file
+diff --git a/app/src/main/java/com/github/umer0586/sensagram/data/service/SensorStreamingService.kt b/app/src/main/java/com/github/umer0586/sensagram/data/service/SensorStreamingService.kt
+index 723c5c0..75fb17f 100644
+--- a/app/src/main/java/com/github/umer0586/sensagram/data/service/SensorStreamingService.kt
++++ b/app/src/main/java/com/github/umer0586/sensagram/data/service/SensorStreamingService.kt
+@@ -31,6 +31,8 @@ import android.util.Log
+ import androidx.core.app.NotificationCompat
+ import com.github.umer0586.sensagram.MainActivity
+ import com.github.umer0586.sensagram.R
++import com.github.umer0586.sensagram.data.model.ControlCommand
++import com.github.umer0586.sensagram.data.model.MainMode
+ import com.github.umer0586.sensagram.data.model.toSensors
+ import com.github.umer0586.sensagram.data.repository.SettingsRepositoryImp
+ import com.github.umer0586.sensagram.data.streamer.SensorStreamer
+@@ -185,6 +187,20 @@ class SensorStreamingService : Service() {
+ 
+         sensorStreamer?.startStreaming()
+ 
++        // 速度 / 位置 / 推拉：开流成功后按当前主模式自动下发控制报文（无预设参数）。
++        // 摇篮复现：只开流，不自动下发报文，等待用户点击子按钮。
++        if (settings.mainMode != MainMode.CRADLE) {
++            sensorStreamer?.sendCommand(ControlCommand.mainMode(settings.mainMode))
++        }
++
++    }
++
++    /**
++     * 供绑定客户端（ViewModel）下发控制报文：停止 / 摇篮子指令等。
++     * 流未开启时 SensorStreamer 内部会直接忽略。
++     */
++    fun sendCommand(jsonCommand: String) {
++        sensorStreamer?.sendCommand(jsonCommand)
+     }
+ 
+     override fun onDestroy() {
+diff --git a/app/src/main/java/com/github/umer0586/sensagram/data/streamer/SensorStreamer.kt b/app/src/main/java/com/github/umer0586/sensagram/data/streamer/SensorStreamer.kt
+index 6cd1557..5a8405d 100644
+--- a/app/src/main/java/com/github/umer0586/sensagram/data/streamer/SensorStreamer.kt
++++ b/app/src/main/java/com/github/umer0586/sensagram/data/streamer/SensorStreamer.kt
+@@ -122,6 +122,31 @@ class SensorStreamer(
+         disableGPSStreaming()
+     }
+ 
++    /**
++     * 下发控制报文（JSON 字符串），复用现有 UDP socket，目标与传感器数据一致。
++     * 流未开启或 socket 已关闭时直接忽略（不发送）。
++     * 发送在传感器回调所在的 HandlerThread 上执行，避免主线程网络操作异常。
++     */
++    fun sendCommand(jsonCommand: String) {
++        if (!isStreaming || datagramSocket.isClosed)
++            return
++
++        handler.post {
++            val bytes = jsonCommand.toByteArray()
++            val packet = DatagramPacket(
++                bytes,
++                bytes.size,
++                InetAddress.getByName(address),
++                portNo
++            )
++            try {
++                datagramSocket.send(packet)
++            } catch (e: Exception) {
++                onError?.invoke(e)
++            }
++        }
++    }
++
+     fun onStreamingStarted(callBack: ((StreamingInfo) -> Unit)?) {
+         onStart = callBack
+     }
+diff --git a/app/src/main/java/com/github/umer0586/sensagram/ui/components/CradleControlPanel.kt b/app/src/main/java/com/github/umer0586/sensagram/ui/components/CradleControlPanel.kt
+new file mode 100644
+index 0000000..a1223c0
+--- /dev/null
++++ b/app/src/main/java/com/github/umer0586/sensagram/ui/components/CradleControlPanel.kt
+@@ -0,0 +1,81 @@
++/*
++ *     This file is a part of SensaGram (https://www.github.com/UmerCodez/SensaGram)
++ *     Copyright (C) 2024 Umer Farooq (umerfarooq2383@gmail.com)
++ *
++ *     SensaGram is free software: you can redistribute it and/or modify
++ *     it under the terms of the GNU General Public License as published by
++ *     the Free Software Foundation, either version 3 of the License, or
++ *     (at your option) any later version.
++ *
++ *     SensaGram is distributed in the hope that it will be useful,
++ *     but WITHOUT ANY WARRANTY; without even the implied warranty of
++ *     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ *     GNU General Public License for more details.
++ *
++ *     You should have received a copy of the GNU General Public License
++ *     along with SensaGram.  If not, see <https://www.gnu.org/licenses/>.
++ *
++ */
++
++package com.github.umer0586.sensagram.ui.components
++
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.padding
++import androidx.compose.material3.Button
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.platform.testTag
++import androidx.compose.ui.tooling.preview.Preview
++import androidx.compose.ui.unit.dp
++import com.github.umer0586.sensagram.data.model.CradleCommand
++import com.github.umer0586.sensagram.ui.theme.SensaGramTheme
++
++/**
++ * 区块 2（摇篮复现）：4 个独立按钮。
++ * 点击 = 直接下发对应报文，App 不做互斥、不锁按钮、不做状态流转。
++ * 唯一约束：Stream 关闭（streamOpen = false）时置灰不可点击（仅 UI 层面禁用）。
++ */
++@Composable
++fun CradleControlPanel(
++    streamOpen: Boolean,
++    onCommand: (CradleCommand) -> Unit,
++    modifier: Modifier = Modifier
++) {
++    Column(
++        modifier = modifier
++            .fillMaxWidth()
++            .padding(horizontal = 24.dp)
++            .testTag("CradleControlPanel"),
++        verticalArrangement = Arrangement.spacedBy(10.dp)
++    ) {
++        CradleCommand.entries.forEach { command ->
++            Button(
++                modifier = Modifier
++                    .fillMaxWidth()
++                    .testTag("CradleButton_${command.name}"),
++                enabled = streamOpen,
++                onClick = { onCommand(command) }
++            ) {
++                Text(command.label())
++            }
++        }
++    }
++}
++
++private fun CradleCommand.label(): String = when (this) {
++    CradleCommand.RECORD -> "录制"
++    CradleCommand.MANUAL -> "手动摇篮"
++    CradleCommand.REPLAY -> "重播"
++    CradleCommand.STOP_REPLAY -> "停止重播"
++}
++
++@Preview(showBackground = true)
++@Composable
++private fun CradleControlPanelPreview() {
++    SensaGramTheme {
++        CradleControlPanel(streamOpen = true, onCommand = {})
++    }
++}
+diff --git a/app/src/main/java/com/github/umer0586/sensagram/ui/components/MainModeTabs.kt b/app/src/main/java/com/github/umer0586/sensagram/ui/components/MainModeTabs.kt
+new file mode 100644
+index 0000000..fdbac61
+--- /dev/null
++++ b/app/src/main/java/com/github/umer0586/sensagram/ui/components/MainModeTabs.kt
+@@ -0,0 +1,87 @@
++/*
++ *     This file is a part of SensaGram (https://www.github.com/UmerCodez/SensaGram)
++ *     Copyright (C) 2024 Umer Farooq (umerfarooq2383@gmail.com)
++ *
++ *     SensaGram is free software: you can redistribute it and/or modify
++ *     it under the terms of the GNU General Public License as published by
++ *     the Free Software Foundation, either version 3 of the License, or
++ *     (at your option) any later version.
++ *
++ *     SensaGram is distributed in the hope that it will be useful,
++ *     but WITHOUT ANY WARRANTY; without even the implied warranty of
++ *     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ *     GNU General Public License for more details.
++ *
++ *     You should have received a copy of the GNU General Public License
++ *     along with SensaGram.  If not, see <https://www.gnu.org/licenses/>.
++ *
++ */
++
++package com.github.umer0586.sensagram.ui.components
++
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.material3.Tab
++import androidx.compose.material3.TabRow
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.platform.testTag
++import androidx.compose.ui.text.style.TextAlign
++import androidx.compose.ui.tooling.preview.Preview
++import androidx.compose.ui.unit.sp
++import com.github.umer0586.sensagram.data.model.MainMode
++import com.github.umer0586.sensagram.ui.theme.SensaGramTheme
++
++/**
++ * 区块 1：顶层主模式 Tab，4 选 1 互斥单选。
++ * 点击回调交给 ViewModel：切换时下发停止报文并持久化新模式。
++ */
++@Composable
++fun MainModeTabs(
++    selectedMode: MainMode,
++    onModeSelected: (MainMode) -> Unit,
++    modifier: Modifier = Modifier
++) {
++    val modes = MainMode.entries
++
++    TabRow(
++        selectedTabIndex = modes.indexOf(selectedMode).coerceAtLeast(0),
++        modifier = modifier
++            .fillMaxWidth()
++            .testTag("MainModeTabs")
++    ) {
++        modes.forEach { mode ->
++            Tab(
++                modifier = Modifier.testTag("MainModeTab_${mode.name}"),
++                selected = mode == selectedMode,
++                onClick = { onModeSelected(mode) },
++                text = {
++                    Text(
++                        text = mode.label(),
++                        maxLines = 1,
++                        fontSize = 13.sp,
++                        textAlign = TextAlign.Center
++                    )
++                }
++            )
++        }
++    }
++}
++
++private fun MainMode.label(): String = when (this) {
++    MainMode.SPEED -> "速度控制"
++    MainMode.POSITION -> "位置控制"
++    MainMode.PUSH_PULL -> "推拉模式"
++    MainMode.CRADLE -> "摇篮复现"
++}
++
++@Preview(showBackground = true)
++@Composable
++private fun MainModeTabsPreview() {
++    SensaGramTheme {
++        MainModeTabs(
++            selectedMode = MainMode.SPEED,
++            onModeSelected = {}
++        )
++    }
++}
+diff --git a/app/src/main/java/com/github/umer0586/sensagram/ui/screens/home/HomeScreen.kt b/app/src/main/java/com/github/umer0586/sensagram/ui/screens/home/HomeScreen.kt
+index d246e69..3047889 100644
+--- a/app/src/main/java/com/github/umer0586/sensagram/ui/screens/home/HomeScreen.kt
++++ b/app/src/main/java/com/github/umer0586/sensagram/ui/screens/home/HomeScreen.kt
+@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.Row
+ import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.shape.RoundedCornerShape
+@@ -54,7 +55,10 @@ import androidx.compose.ui.tooling.preview.Preview
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.unit.sp
+ import androidx.lifecycle.viewmodel.compose.viewModel
++import com.github.umer0586.sensagram.data.model.MainMode
+ import com.github.umer0586.sensagram.data.streamer.StreamingInfo
++import com.github.umer0586.sensagram.ui.components.CradleControlPanel
++import com.github.umer0586.sensagram.ui.components.MainModeTabs
+ import com.github.umer0586.sensagram.ui.components.StreamControllerButton
+ import com.github.umer0586.sensagram.ui.theme.SensaGramTheme
+ import com.google.accompanist.permissions.ExperimentalPermissionsApi
+@@ -98,61 +102,133 @@ fun HomeScreenContent(
+     postNotificationPermissionState: PermissionState? = null
+ ) {
+ 
+-    Box(
+-        modifier = Modifier.fillMaxSize()
+-    ){
++    // 区块 3：原生 Stream 按钮，组件与行为保持不变（开流 / 停流）。
++    val streamButton: @Composable (Modifier) -> Unit = { buttonModifier ->
++        StreamControllerButton(
++            modifier = buttonModifier,
++            isStreaming = uiState.isStreaming,
++            onStartSubmit = {
++
++                // Android 13 introduced a runtime permission for posting notifications,
++                // requiring that apps ask for this permission and users have to explicitly grant it, otherwise notifications will not be visible.
++                //
++                // Whether user grant this permission or not we will start service anyway
++                // If permission is not granted foreground notification will not be shown
++                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
++                    postNotificationPermissionState?.launchPermissionRequest()
++                }
++
++                onUiEvent(HomeScreenEvent.OnStartSubmit)
++            },
++            onStopSubmit = { onUiEvent(HomeScreenEvent.OnStopSubmit) }
++        )
++    }
++
++    Column(modifier = Modifier.fillMaxSize()) {
++
++        // 区块 1：顶层主模式 Tab（4 选 1，互斥）
++        MainModeTabs(
++            selectedMode = uiState.mainMode,
++            onModeSelected = { onUiEvent(HomeScreenEvent.OnModeSelected(it)) }
++        )
+ 
+         AnimatedVisibility(
+             visible = uiState.isStreaming,
+-            modifier = Modifier
+-                .then(
+-                    if (landscapeMode) Modifier.align(Alignment.CenterStart).padding(start = 50.dp)
+-                    else Modifier.align(Alignment.TopCenter).padding(top = 30.dp)
+-                ),
+             enter = slideInVertically(
+                 initialOffsetY = { it / 2 }
+             )
+         ) {
+-            uiState.streamingInfo?.let {
+-                val count = uiState.selectedSensorsCount
+-                InfoCard(
+-                    modifier = Modifier.testTag("InfoCard"),
+-                    text = "sending data to\n${it.address}:${it.portNo}",
+-                    warningText = if (count == 0) "No Sensor Selected" else null,
+-                    successText = if (count !=0 ) "$count sensor${if(count > 1) "s" else ""} selected" else null
+-                )
++            Box(
++                modifier = Modifier
++                    .fillMaxWidth()
++                    .padding(top = 20.dp),
++                contentAlignment = Alignment.Center
++            ) {
++                uiState.streamingInfo?.let {
++                    val count = uiState.selectedSensorsCount
++                    InfoCard(
++                        modifier = Modifier.testTag("InfoCard"),
++                        text = "sending data to\n${it.address}:${it.portNo}",
++                        warningText = if (count == 0) "No Sensor Selected" else null,
++                        successText = if (count != 0) "$count sensor${if (count > 1) "s" else ""} selected" else null
++                    )
++                }
+             }
+         }
+ 
++        if (landscapeMode) {
++            // 横屏：动态面板在左，Stream 按钮在右
++            Row(
++                modifier = Modifier
++                    .weight(1f)
++                    .fillMaxWidth(),
++                verticalAlignment = Alignment.CenterVertically
++            ) {
++                Box(
++                    modifier = Modifier.weight(1f),
++                    contentAlignment = Alignment.Center
++                ) {
++                    ModePanel(uiState = uiState, onUiEvent = onUiEvent)
++                }
++                streamButton(Modifier.padding(end = 40.dp))
++            }
++        } else {
++            // 竖屏：动态面板居中，Stream 按钮在底部
++            Box(
++                modifier = Modifier
++                    .weight(1f)
++                    .fillMaxWidth(),
++                contentAlignment = Alignment.Center
++            ) {
++                ModePanel(uiState = uiState, onUiEvent = onUiEvent)
++            }
+ 
+-            StreamControllerButton(
++            Box(
+                 modifier = Modifier
+-                    .then(
+-                        if (landscapeMode && uiState.isStreaming)
+-                            Modifier.align(Alignment.CenterEnd).padding(end = 50.dp)
+-                        else Modifier.align(Alignment.Center)
+-                    ),
+-                isStreaming = uiState.isStreaming,
+-                onStartSubmit = {
+-
+-                    // Android 13 introduced a runtime permission for posting notifications,
+-                    // requiring that apps ask for this permission and users have to explicitly grant it, otherwise notifications will not be visible.
+-                    //
+-                    // Whether user grant this permission or not we will start service anyway
+-                    // If permission is not granted foreground notification will not be shown
+-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+-                        postNotificationPermissionState?.launchPermissionRequest()
+-                    }
++                    .fillMaxWidth()
++                    .padding(bottom = 30.dp),
++                contentAlignment = Alignment.Center
++            ) {
++                streamButton(Modifier)
++            }
++        }
++    }
+ 
+-                onUiEvent(HomeScreenEvent.OnStartSubmit)
+-            },
+-            onStopSubmit = { onUiEvent(HomeScreenEvent.OnStopSubmit) }
+ 
+-        )
++}
+ 
++/**
++ * 区块 2：动态面板。
++ * 速度 / 位置 / 推拉：仅展示说明文字，无任何按钮；
++ * 摇篮复现：4 个独立按钮，Stream 关闭时置灰。
++ */
++@Composable
++private fun ModePanel(
++    uiState: HomeScreenUiState,
++    onUiEvent: (HomeScreenEvent) -> Unit
++) {
++    if (uiState.mainMode == MainMode.CRADLE) {
++        CradleControlPanel(
++            streamOpen = uiState.isStreaming,
++            onCommand = { onUiEvent(HomeScreenEvent.OnCradleCommand(it)) }
++        )
++    } else {
++        Text(
++            modifier = Modifier
++                .padding(24.dp)
++                .testTag("ModeDescription"),
++            text = mainModeDescription(uiState.mainMode),
++            textAlign = TextAlign.Center,
++            style = MaterialTheme.typography.bodyLarge
++        )
+     }
++}
+ 
+-
++private fun mainModeDescription(mode: MainMode): String = when (mode) {
++    MainMode.SPEED -> "当前模式：速度控制。点击 Stream 下发控制指令。"
++    MainMode.POSITION -> "当前模式：位置控制。点击 Stream 下发控制指令。"
++    MainMode.PUSH_PULL -> "当前模式：推拉模式。点击 Stream 下发触发指令。"
++    MainMode.CRADLE -> ""
+ }
+ 
+ @Composable
+diff --git a/app/src/main/java/com/github/umer0586/sensagram/ui/screens/home/HomeScreenViewModel.kt b/app/src/main/java/com/github/umer0586/sensagram/ui/screens/home/HomeScreenViewModel.kt
+index 4bd95cf..6e74eb2 100644
+--- a/app/src/main/java/com/github/umer0586/sensagram/ui/screens/home/HomeScreenViewModel.kt
++++ b/app/src/main/java/com/github/umer0586/sensagram/ui/screens/home/HomeScreenViewModel.kt
+@@ -27,12 +27,16 @@ import android.util.Log
+ import androidx.core.content.ContextCompat
+ import androidx.lifecycle.AndroidViewModel
+ import androidx.lifecycle.viewModelScope
++import com.github.umer0586.sensagram.data.model.ControlCommand
++import com.github.umer0586.sensagram.data.model.CradleCommand
++import com.github.umer0586.sensagram.data.model.MainMode
+ import com.github.umer0586.sensagram.data.repository.SettingsRepositoryImp
+ import com.github.umer0586.sensagram.data.service.SensorStreamingService
+ import com.github.umer0586.sensagram.data.service.StreamingServiceBindHelper
+ import com.github.umer0586.sensagram.data.streamer.StreamingInfo
+ import kotlinx.coroutines.flow.MutableStateFlow
+ import kotlinx.coroutines.flow.asStateFlow
++import kotlinx.coroutines.flow.first
+ import kotlinx.coroutines.flow.update
+ import kotlinx.coroutines.launch
+ 
+@@ -40,12 +44,15 @@ import kotlinx.coroutines.launch
+ data class HomeScreenUiState(
+     val isStreaming: Boolean = false,
+     val streamingInfo: StreamingInfo? = null,
+-    val selectedSensorsCount : Int = 0
++    val selectedSensorsCount : Int = 0,
++    val mainMode: MainMode = MainMode.SPEED
+ )
+ 
+ sealed interface HomeScreenEvent {
+     data object OnStartSubmit : HomeScreenEvent
+     data object OnStopSubmit : HomeScreenEvent
++    data class OnModeSelected(val mode: MainMode) : HomeScreenEvent
++    data class OnCradleCommand(val command: CradleCommand) : HomeScreenEvent
+ }
+ 
+ 
+@@ -74,7 +81,8 @@ class HomeScreenViewModel(application: Application) : AndroidViewModel(applicati
+                 val selectedSensorsCount = settings.selectedSensors.count() + if (settings.gpsStreaming) 1 else 0
+                 _uiState.update {
+                     it.copy(
+-                        selectedSensorsCount = selectedSensorsCount
++                        selectedSensorsCount = selectedSensorsCount,
++                        mainMode = settings.mainMode
+                     )
+                 }
+             }
+@@ -148,6 +156,26 @@ class HomeScreenViewModel(application: Application) : AndroidViewModel(applicati
+                 sensorStreamingService.stopStreaming()
+                 //applicationContext.stopService(Intent(applicationContext, StreamingService::class.java))
+             }
++            is HomeScreenEvent.OnModeSelected -> {
++                // 顶层模式互斥切换：正在推流时先下发停止报文，终止设备正在执行的动作；
++                // Stream 关闭时不发报文（socket 已关闭），仅更新并持久化模式。
++                if (event.mode != _uiState.value.mainMode) {
++                    if (_uiState.value.isStreaming && ::sensorStreamingService.isInitialized) {
++                        sensorStreamingService.sendCommand(ControlCommand.stop())
++                    }
++                    viewModelScope.launch {
++                        val current = settingsRepository.setting.first()
++                        settingsRepository.saveSetting(current.copy(mainMode = event.mode))
++                    }
++                }
++            }
++            is HomeScreenEvent.OnCradleCommand -> {
++                // 点击 = 直接下发报文，不做互斥 / 状态校验，设备端负责冲突与状态管理。
++                // UI 层已保证 Stream 关闭时按钮不可点击；此处仅防服务未绑定。
++                if (::sensorStreamingService.isInitialized) {
++                    sensorStreamingService.sendCommand(ControlCommand.cradle(event.command))
++                }
++            }
+         }
+     }
+ 
+diff --git a/app/src/test/java/com/github/umer0586/sensagram/ControlCommandTest.kt b/app/src/test/java/com/github/umer0586/sensagram/ControlCommandTest.kt
+new file mode 100644
+index 0000000..bfd6256
+--- /dev/null
++++ b/app/src/test/java/com/github/umer0586/sensagram/ControlCommandTest.kt
+@@ -0,0 +1,65 @@
++package com.github.umer0586.sensagram
++
++import com.fasterxml.jackson.databind.JsonNode
++import com.fasterxml.jackson.databind.ObjectMapper
++import com.github.umer0586.sensagram.data.model.ControlCommand
++import com.github.umer0586.sensagram.data.model.CradleCommand
++import com.github.umer0586.sensagram.data.model.MainMode
++import org.junit.Assert.assertEquals
++import org.junit.Test
++
++/**
++ * 控制报文协议测试（纯 JVM，不依赖 Android 框架）。
++ */
++class ControlCommandTest {
++
++    private val mapper = ObjectMapper()
++
++    private fun parse(json: String): JsonNode = mapper.readTree(json)
++
++    @Test
++    fun stopCommand_hasCommandTypeAndStopCmd() {
++        val node = parse(ControlCommand.stop())
++        assertEquals("command", node["type"].asText())
++        assertEquals("stop", node["cmd"].asText())
++        assertEquals(2, node.size())
++    }
++
++    @Test
++    fun mainModeCommands_carryNoPresetParameters() {
++        listOf(
++            MainMode.SPEED to "speed",
++            MainMode.POSITION to "position",
++            MainMode.PUSH_PULL to "push_pull"
++        ).forEach { (mode, expectedCmd) ->
++            val node = parse(ControlCommand.mainMode(mode))
++            assertEquals("command", node["type"].asText())
++            assertEquals(expectedCmd, node["cmd"].asText())
++            // 不带预设参数：报文只含 type 与 cmd 两个字段
++            assertEquals(2, node.size())
++        }
++    }
++
++    @Test
++    fun cradleCommands_mapToWireNames() {
++        listOf(
++            CradleCommand.RECORD to "cradle_record",
++            CradleCommand.MANUAL to "cradle_manual",
++            CradleCommand.REPLAY to "cradle_replay",
++            CradleCommand.STOP_REPLAY to "cradle_stop_replay"
++        ).forEach { (command, expectedCmd) ->
++            val node = parse(ControlCommand.cradle(command))
++            assertEquals("command", node["type"].asText())
++            assertEquals(expectedCmd, node["cmd"].asText())
++        }
++    }
++
++    @Test
++    fun mainMode_wireNameRoundTrip_andUnknownFallbackToSpeed() {
++        MainMode.entries.forEach { mode ->
++            assertEquals(mode, MainMode.fromWireName(mode.wireName))
++        }
++        assertEquals(MainMode.SPEED, MainMode.fromWireName(null))
++        assertEquals(MainMode.SPEED, MainMode.fromWireName("unknown"))
++    }
++}
+diff --git a/app/src/test/java/com/github/umer0586/sensagram/screentests/MainModeUiTest.kt b/app/src/test/java/com/github/umer0586/sensagram/screentests/MainModeUiTest.kt
+new file mode 100644
+index 0000000..7ea097f
+--- /dev/null
++++ b/app/src/test/java/com/github/umer0586/sensagram/screentests/MainModeUiTest.kt
+@@ -0,0 +1,95 @@
++package com.github.umer0586.sensagram.screentests
++
++import androidx.compose.ui.test.assertIsDisplayed
++import androidx.compose.ui.test.assertIsEnabled
++import androidx.compose.ui.test.assertIsNotEnabled
++import androidx.compose.ui.test.junit4.createComposeRule
++import androidx.compose.ui.test.onNodeWithTag
++import androidx.compose.ui.test.onNodeWithText
++import androidx.compose.ui.test.performClick
++import com.github.umer0586.sensagram.data.model.CradleCommand
++import com.github.umer0586.sensagram.data.model.MainMode
++import com.github.umer0586.sensagram.ui.screens.home.HomeScreenContent
++import com.github.umer0586.sensagram.ui.screens.home.HomeScreenEvent
++import com.github.umer0586.sensagram.ui.screens.home.HomeScreenUiState
++import com.google.accompanist.permissions.ExperimentalPermissionsApi
++import org.junit.Assert.assertEquals
++import org.junit.Rule
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.RobolectricTestRunner
++
++/**
++ * 主模式三区块 UI 交互测试。
++ */
++@OptIn(ExperimentalPermissionsApi::class)
++@RunWith(RobolectricTestRunner::class)
++class MainModeUiTest {
++
++    @get:Rule
++    val composeTestRule = createComposeRule()
++
++    @Test
++    fun speedMode_showsDescriptionOnly_withoutCradleButtons() {
++        composeTestRule.setContent {
++            HomeScreenContent(
++                uiState = HomeScreenUiState(mainMode = MainMode.SPEED),
++                onUiEvent = {}
++            )
++        }
++        composeTestRule.onNodeWithTag("ModeDescription").assertIsDisplayed()
++        composeTestRule.onNodeWithText("当前模式：速度控制。点击 Stream 下发控制指令。")
++            .assertIsDisplayed()
++        composeTestRule.onNodeWithTag("CradleControlPanel").assertDoesNotExist()
++    }
++
++    @Test
++    fun cradleMode_streamClosed_allFourButtonsDisabled() {
++        composeTestRule.setContent {
++            HomeScreenContent(
++                uiState = HomeScreenUiState(
++                    mainMode = MainMode.CRADLE,
++                    isStreaming = false
++                ),
++                onUiEvent = {}
++            )
++        }
++        CradleCommand.entries.forEach { command ->
++            composeTestRule.onNodeWithTag("CradleButton_${command.name}")
++                .assertIsNotEnabled()
++        }
++    }
++
++    @Test
++    fun cradleMode_streamOpen_buttonsEnabled_clickEmitsCommandDirectly() {
++        val events = mutableListOf<HomeScreenEvent>()
++        composeTestRule.setContent {
++            HomeScreenContent(
++                uiState = HomeScreenUiState(
++                    mainMode = MainMode.CRADLE,
++                    isStreaming = true
++                ),
++                onUiEvent = { events.add(it) }
++            )
++        }
++        CradleCommand.entries.forEach { command ->
++            composeTestRule.onNodeWithTag("CradleButton_${command.name}")
++                .assertIsEnabled()
++                .performClick()
++            assertEquals(HomeScreenEvent.OnCradleCommand(command), events.last())
++        }
++    }
++
++    @Test
++    fun tabClick_emitsModeSelectedEvent() {
++        val events = mutableListOf<HomeScreenEvent>()
++        composeTestRule.setContent {
++            HomeScreenContent(
++                uiState = HomeScreenUiState(),
++                onUiEvent = { events.add(it) }
++            )
++        }
++        composeTestRule.onNodeWithTag("MainModeTab_CRADLE").performClick()
++        assertEquals(HomeScreenEvent.OnModeSelected(MainMode.CRADLE), events.last())
++    }
++}
