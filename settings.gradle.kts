@@ -1,8 +1,12 @@
 pluginManagement {
     repositories {
+        // 优先走阿里云镜像（国内加速）；镜像不可用（如 5xx）时回退到官方源
         maven("https://maven.aliyun.com/repository/google")
         maven("https://maven.aliyun.com/repository/central")
         maven("https://maven.aliyun.com/repository/gradle-plugin")
+        google()
+        mavenCentral()
+        gradlePluginPortal()
     }
 }
 dependencyResolutionManagement {
@@ -10,6 +14,8 @@ dependencyResolutionManagement {
     repositories {
         maven("https://maven.aliyun.com/repository/google")
         maven("https://maven.aliyun.com/repository/central")
+        google()
+        mavenCentral()
     }
 }
 
