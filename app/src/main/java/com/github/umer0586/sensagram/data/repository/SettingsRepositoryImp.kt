@@ -77,6 +77,12 @@ class SettingsRepositoryImp(
         }
     }
 
+    override suspend fun saveMainMode(mainMode: MainMode) = withContext<Unit>(ioDispatcher) {
+        context.userPreferencesDataStore.edit { pref ->
+            pref[KEY_MAIN_MODE] = mainMode.wireName
+        }
+    }
+
     override val setting: Flow<Setting>
         get() = context.userPreferencesDataStore.data.map { pref ->
             Setting(

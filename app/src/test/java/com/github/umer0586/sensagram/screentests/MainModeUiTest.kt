@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.github.umer0586.sensagram.data.model.CradleCommand
 import com.github.umer0586.sensagram.data.model.MainMode
 import com.github.umer0586.sensagram.ui.screens.home.HomeScreenContent
@@ -31,7 +32,7 @@ class MainModeUiTest {
     val composeTestRule = createComposeRule()
 
     @Test
-    fun speedMode_guideCollapsedByDefault_andExpandsOnClick() {
+    fun speedMode_guideExpandedByDefault_andCollapsesOnClick() {
         composeTestRule.setContent {
             HomeScreenContent(
                 uiState = HomeScreenUiState(mainMode = MainMode.SPEED),
@@ -40,21 +41,22 @@ class MainModeUiTest {
         }
         composeTestRule.onNodeWithTag("ModeGuide").assertIsDisplayed()
         composeTestRule.onNodeWithText("速度控制 · 使用说明").assertIsDisplayed()
-        // 默认收纳：步骤内容不可见
-        composeTestRule.onNodeWithTag("ModeGuideSteps").assertDoesNotExist()
-
-        composeTestRule.onNodeWithTag("ModeGuideHeader").performClick()
-
+        // 默认展开：步骤内容直接可见
         composeTestRule.onNodeWithTag("ModeGuideSteps").assertIsDisplayed()
         composeTestRule.onNodeWithText("选择一个合适的手机握持姿势作为起始点").assertIsDisplayed()
         composeTestRule.onNodeWithText("点击下方按钮开启功能").assertIsDisplayed()
         composeTestRule.onNodeWithText("改变手机俯仰角控制座椅运动速度，偏角越大速度越快")
+            .performScrollTo()
             .assertIsDisplayed()
         composeTestRule.onNodeWithTag("CradleControlPanel").assertDoesNotExist()
+
+        // 点击标题栏收起
+        composeTestRule.onNodeWithTag("ModeGuideHeader").performClick()
+        composeTestRule.onNodeWithTag("ModeGuideSteps").assertDoesNotExist()
     }
 
     @Test
-    fun modes_switchGuideTitle_andResetToCollapsed() {
+    fun modes_switchGuideTitle_andStaysExpanded() {
         val mode = mutableStateOf(MainMode.SPEED)
         composeTestRule.setContent {
             HomeScreenContent(
@@ -63,14 +65,17 @@ class MainModeUiTest {
             )
         }
         composeTestRule.onNodeWithText("速度控制 · 使用说明").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("ModeGuideHeader").performClick()
         composeTestRule.onNodeWithText("点击下方按钮开启功能").assertIsDisplayed()
+
+        // 先收起，再切换模式
+        composeTestRule.onNodeWithTag("ModeGuideHeader").performClick()
+        composeTestRule.onNodeWithTag("ModeGuideSteps").assertDoesNotExist()
 
         composeTestRule.runOnIdle { mode.value = MainMode.PUSH_PULL }
 
         composeTestRule.onNodeWithText("推拉模式 · 使用说明").assertIsDisplayed()
-        // 切换模式后回到收纳状态
-        composeTestRule.onNodeWithText("竖直握持手机，屏幕面向自己").assertDoesNotExist()
+        // 切换模式后回到展开状态，步骤无需点击即可见
+        composeTestRule.onNodeWithText("竖直握持手机，屏幕面向自己").assertIsDisplayed()
     }
 
     @Test
@@ -120,6 +125,21 @@ class MainModeUiTest {
                 .performClick()
             assertEquals(HomeScreenEvent.OnCradleCommand(command), events.last())
         }
+    }
+
+    @Test
+    fun cradleMode_showsBriefGuide() {
+        composeTestRule.setContent {
+            HomeScreenContent(
+                uiState = HomeScreenUiState(mainMode = MainMode.CRADLE),
+                onUiEvent = {}
+            )
+        }
+        // 说明在按钮下方，窄屏下可能需要滚动才可见
+        composeTestRule.onNodeWithTag("ModeGuide").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("摇篮复现 · 使用说明").assertIsDisplayed()
+        composeTestRule.onNodeWithText("点击下方按钮开始控制，自动进入手动摇篮").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("CradleControlPanel").assertExists()
     }
 
     @Test

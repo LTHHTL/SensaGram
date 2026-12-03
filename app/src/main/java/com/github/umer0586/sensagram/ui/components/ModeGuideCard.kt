@@ -60,8 +60,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
 /**
- * 模式使用说明卡片：默认收纳（折叠），点击标题栏展开分步说明。
- * 切换模式时（[title] 变化）自动回到收纳状态。
+ * 模式使用说明卡片：默认展开，点击标题栏可收起分步说明。
+ * 切换模式时（[title] 变化）自动回到展开状态。
  */
 @Composable
 fun ModeGuideCard(
@@ -69,7 +69,7 @@ fun ModeGuideCard(
     steps: List<String>,
     modifier: Modifier = Modifier
 ) {
-    var expanded by rememberSaveable(title) { mutableStateOf(false) }
+    var expanded by rememberSaveable(title) { mutableStateOf(true) }
     val arrowRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
         animationSpec = tween(durationMillis = 200),

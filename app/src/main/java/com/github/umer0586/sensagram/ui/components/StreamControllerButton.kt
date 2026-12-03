@@ -38,6 +38,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.github.umer0586.sensagram.ui.theme.onStopButtonBlue
+import com.github.umer0586.sensagram.ui.theme.stopButtonBlue
 
 @Composable
 fun StreamControllerButton(
@@ -57,8 +59,8 @@ fun StreamControllerButton(
             shape = CircleShape,
             colors = if (isStreaming) {
                 ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError
+                    containerColor = stopButtonBlue,
+                    contentColor = onStopButtonBlue
                 )
             } else {
                 ButtonDefaults.buttonColors()
@@ -87,7 +89,7 @@ fun StreamControllerButton(
                     .size(buttonSize - 5.dp)
                     .align(alignment = Alignment.Center)
                     .testTag("CircularProgressIndicator"),
-                color = MaterialTheme.colorScheme.onError,
+                color = onStopButtonBlue,
             )
 
     }

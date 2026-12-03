@@ -205,8 +205,8 @@ fun HomeScreenContent(
 
 /**
  * 区块 2：动态面板。
- * 速度 / 位置 / 推拉：状态徽标 + 可收起的模式说明（默认收纳，点击展开）；
- * 摇篮复现：2x2 动作按钮，未开始控制时置灰并给出提示。
+ * 速度 / 位置 / 推拉：状态徽标 + 可收起的模式说明（默认展开，点击收起）；
+ * 摇篮复现：2x2 动作按钮 + 简短说明，未开始控制时按钮置灰并给出提示。
  */
 @Composable
 private fun ModePanel(
@@ -214,10 +214,24 @@ private fun ModePanel(
     onUiEvent: (HomeScreenEvent) -> Unit
 ) {
     if (uiState.mainMode == MainMode.CRADLE) {
-        CradleControlPanel(
-            streamOpen = uiState.isStreaming,
-            onCommand = { onUiEvent(HomeScreenEvent.OnCradleCommand(it)) }
-        )
+        // 动作按钮优先展示，说明卡片放在下方，横屏空间紧张时不会把按钮挤出屏幕
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            CradleControlPanel(
+                streamOpen = uiState.isStreaming,
+                onCommand = { onUiEvent(HomeScreenEvent.OnCradleCommand(it)) }
+            )
+            ModeGuideCard(
+                modifier = Modifier.padding(horizontal = 24.dp),
+                title = "${uiState.mainMode.label()} · 使用说明",
+                steps = mainModeGuideSteps(uiState.mainMode)
+            )
+        }
     } else {
         Column(
             modifier = Modifier
@@ -284,7 +298,11 @@ private fun mainModeGuideSteps(mode: MainMode): List<String> = when (mode) {
         "点击下方按钮开启功能",
         "将手机向前加速推动，座椅向前；手机向后加速回拉，座椅向后运动；缓慢移动手机则座椅不动"
     )
-    MainMode.CRADLE -> emptyList()
+    MainMode.CRADLE -> listOf(
+        "点击下方按钮开始控制，自动进入手动摇篮",
+        "竖直握持手机，移动手机即可带动摇篮运动",
+        "「录制」记录动作，「重播」回放，「停止重播」结束"
+    )
 }
 
 @Composable

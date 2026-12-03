@@ -36,7 +36,6 @@ import com.github.umer0586.sensagram.data.service.StreamingServiceBindHelper
 import com.github.umer0586.sensagram.data.streamer.StreamingInfo
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -168,8 +167,9 @@ class HomeScreenViewModel(application: Application) : AndroidViewModel(applicati
                 lastRequestedMode = event.mode
 
                 viewModelScope.launch {
-                    val current = settingsRepository.setting.first()
-                    settingsRepository.saveSetting(current.copy(mainMode = event.mode))
+                    // 只写主模式键：不整体写回 Setting，避免与传感器选择等其他写入并发时
+                    // 用旧值覆盖已选传感器列表（传感器列表为空会导致开流后只发命令、没有 IMU 数据）
+                    settingsRepository.saveMainMode(event.mode)
                 }
 
                 if (::sensorStreamingService.isInitialized) {

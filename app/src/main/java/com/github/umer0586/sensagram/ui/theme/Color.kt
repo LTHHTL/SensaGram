@@ -1,6 +1,10 @@
 package com.github.umer0586.sensagram.ui.theme
 import androidx.compose.ui.graphics.Color
 
+// 推流中“停止”按键使用蓝色，与“开始”的 primary（青绿）区分，避免用 error 红造成告警感
+val stopButtonBlue = Color(0xFF1565C0)
+val onStopButtonBlue = Color(0xFFFFFFFF)
+
 val primaryLight = Color(0xFF0A6B59)
 val onPrimaryLight = Color(0xFFFFFFFF)
 val primaryContainerLight = Color(0xFFA1F2DC)

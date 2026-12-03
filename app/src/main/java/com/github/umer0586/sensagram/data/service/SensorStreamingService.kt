@@ -32,6 +32,7 @@ import androidx.core.app.NotificationCompat
 import com.github.umer0586.sensagram.MainActivity
 import com.github.umer0586.sensagram.R
 import com.github.umer0586.sensagram.data.model.ControlCommand
+import com.github.umer0586.sensagram.data.model.CradleCommand
 import com.github.umer0586.sensagram.data.model.MainMode
 import com.github.umer0586.sensagram.data.model.toSensors
 import com.github.umer0586.sensagram.data.repository.SettingsRepositoryImp
@@ -192,12 +193,20 @@ class SensorStreamingService : Service() {
 
         sensorStreamer?.startStreaming()
 
-        // 速度 / 位置 / 推拉：开流成功后按当前主模式自动下发控制报文（无预设参数）。
-        // 摇篮复现：只开流，不自动下发报文，等待用户点击子按钮。
-        if (settings.mainMode != MainMode.CRADLE) {
-            sensorStreamer?.sendCommand(ControlCommand.mainMode(settings.mainMode))
-        }
+        // 开流成功后按当前主模式自动下发默认报文：
+        // 速度 / 位置 / 推拉下发各自模式报文；摇篮复现下发 cradle_manual（手动摇篮），
+        // 使设备端开流后立即进入手动跟随，而不是停在无指令的空闲状态。
+        sensorStreamer?.sendCommand(defaultCommand(settings.mainMode))
 
+    }
+
+    /**
+     * 各主模式的默认报文：
+     * 摇篮复现没有独立的模式报文，默认进入手动摇篮（cradle_manual）。
+     */
+    private fun defaultCommand(mode: MainMode): String = when (mode) {
+        MainMode.CRADLE -> ControlCommand.cradle(CradleCommand.MANUAL)
+        else -> ControlCommand.mainMode(mode)
     }
 
     /**
@@ -210,8 +219,8 @@ class SensorStreamingService : Service() {
 
     /**
      * 主模式切换：推流中先下发 stop 终止设备当前动作，
-     * 缓冲 [MODE_SWITCH_DELAY_MS] 后再下发新模式的模式报文；
-     * 摇篮复现没有模式报文，只下发 stop。
+     * 缓冲 [MODE_SWITCH_DELAY_MS] 后再下发新模式的默认报文
+     * （速度 / 位置 / 推拉 → 模式报文；摇篮复现 → cradle_manual）。
      * 快速连续切换时取消上一个延迟任务，保证最后一次选择生效。
      * 未推流时不发报文（socket 已关闭），开流时会按持久化的主模式自动下发。
      */
@@ -222,13 +231,11 @@ class SensorStreamingService : Service() {
 
         sensorStreamer?.sendCommand(ControlCommand.stop())
 
-        if (mode == MainMode.CRADLE) return
-
         modeSwitchJob = scope.launch {
             delay(MODE_SWITCH_DELAY_MS)
             // 延迟期间可能已停流 / 服务销毁，发送前再校验一次
             if (isStreaming) {
-                sensorStreamer?.sendCommand(ControlCommand.mainMode(mode))
+                sensorStreamer?.sendCommand(defaultCommand(mode))
             }
         }
     }

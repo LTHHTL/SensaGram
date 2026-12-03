@@ -2,6 +2,7 @@ package com.github.umer0586.sensagram.repositorytests
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.github.umer0586.sensagram.data.model.MainMode
 import com.github.umer0586.sensagram.data.model.Setting
 import com.github.umer0586.sensagram.data.repository.SettingsRepository
 import com.github.umer0586.sensagram.data.repository.SettingsRepositoryImp
@@ -75,6 +76,34 @@ class SettingsRepositoryImpTest {
 
         Assert.assertEquals(expectedSettings2,sampleSetting)
 
+    }
+
+    /**
+     * 切换主模式只能写 MAIN_MODE 一个键：
+     * 不能因为“整体写回 Setting”而把并发写入的字段（如已选传感器）覆盖成旧值。
+     */
+    @Test
+    fun saveMainMode_onlyUpdatesMode_andKeepsOtherFields() = runTest {
+
+        val testDispatcher = StandardTestDispatcher(testScheduler)
+        settingsRepository = SettingsRepositoryImp(context, testDispatcher)
+
+        val sampleSetting = Setting(
+            ipAddress = "192.168.1.30",
+            portNo = 9090,
+            selectedSensors = emptyList(),
+            samplingRate = 10000,
+            streamOnBoot = true,
+            gpsStreaming = false,
+            mainMode = MainMode.SPEED
+        )
+        settingsRepository.saveSetting(sampleSetting)
+
+        settingsRepository.saveMainMode(MainMode.CRADLE)
+
+        val updated = settingsRepository.setting.first()
+
+        Assert.assertEquals(sampleSetting.copy(mainMode = MainMode.CRADLE), updated)
     }
 
 

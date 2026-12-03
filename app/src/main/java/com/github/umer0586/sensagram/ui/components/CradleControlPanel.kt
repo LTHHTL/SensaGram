@@ -62,7 +62,7 @@ fun CradleControlPanel(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("CradleHint"),
-                text = "未开始控制：开始控制后按钮可用",
+                text = "未开始控制：开始控制后自动进入手动摇篮",
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant

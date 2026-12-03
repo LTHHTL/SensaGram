@@ -223,9 +223,10 @@ class SensorStreamer(
         val jsonString = JsonUtil.toJSON(sensorData)
 
 
+        val bytes = jsonString.toByteArray()
         val packet = DatagramPacket(
-            jsonString.toByteArray(),
-            jsonString.length,
+            bytes,
+            bytes.size,
             InetAddress.getByName(address),
             portNo
         )
