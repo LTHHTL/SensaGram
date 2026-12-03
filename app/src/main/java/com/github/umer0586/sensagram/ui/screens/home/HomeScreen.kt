@@ -33,9 +33,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
@@ -59,7 +63,9 @@ import com.github.umer0586.sensagram.data.model.MainMode
 import com.github.umer0586.sensagram.data.streamer.StreamingInfo
 import com.github.umer0586.sensagram.ui.components.CradleControlPanel
 import com.github.umer0586.sensagram.ui.components.MainModeTabs
+import com.github.umer0586.sensagram.ui.components.ModeGuideCard
 import com.github.umer0586.sensagram.ui.components.StreamControllerButton
+import com.github.umer0586.sensagram.ui.components.label
 import com.github.umer0586.sensagram.ui.theme.SensaGramTheme
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.PermissionState
@@ -102,7 +108,7 @@ fun HomeScreenContent(
     postNotificationPermissionState: PermissionState? = null
 ) {
 
-    // 区块 3：原生 Stream 按钮，组件与行为保持不变（开流 / 停流）。
+    // 区块 3：总开关，唯一启停入口（开始 / 停止控制）。
     val streamButton: @Composable (Modifier) -> Unit = { buttonModifier ->
         StreamControllerButton(
             modifier = buttonModifier,
@@ -199,8 +205,8 @@ fun HomeScreenContent(
 
 /**
  * 区块 2：动态面板。
- * 速度 / 位置 / 推拉：仅展示说明文字，无任何按钮；
- * 摇篮复现：4 个独立按钮，Stream 关闭时置灰。
+ * 速度 / 位置 / 推拉：状态徽标 + 可收起的模式说明（默认收纳，点击展开）；
+ * 摇篮复现：2x2 动作按钮，未开始控制时置灰并给出提示。
  */
 @Composable
 private fun ModePanel(
@@ -213,22 +219,72 @@ private fun ModePanel(
             onCommand = { onUiEvent(HomeScreenEvent.OnCradleCommand(it)) }
         )
     } else {
-        Text(
+        Column(
             modifier = Modifier
-                .padding(24.dp)
-                .testTag("ModeDescription"),
-            text = mainModeDescription(uiState.mainMode),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyLarge
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            ModeStatusPill(isStreaming = uiState.isStreaming)
+            ModeGuideCard(
+                title = "${uiState.mainMode.label()} · 使用说明",
+                steps = mainModeGuideSteps(uiState.mainMode)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ModeStatusPill(isStreaming: Boolean) {
+    val containerColor =
+        if (isStreaming) MaterialTheme.colorScheme.primaryContainer
+        else MaterialTheme.colorScheme.surfaceContainerHighest
+    val contentColor =
+        if (isStreaming) MaterialTheme.colorScheme.onPrimaryContainer
+        else MaterialTheme.colorScheme.onSurfaceVariant
+
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(containerColor)
+            .padding(horizontal = 14.dp, vertical = 7.dp)
+            .testTag("ModeStatus"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Icon(
+            imageVector = if (isStreaming) Icons.Filled.CheckCircle else Icons.Filled.Info,
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size(16.dp)
+        )
+        Text(
+            text = if (isStreaming) "控制中" else "未开始控制",
+            style = MaterialTheme.typography.labelMedium,
+            color = contentColor
         )
     }
 }
 
-private fun mainModeDescription(mode: MainMode): String = when (mode) {
-    MainMode.SPEED -> "当前模式：速度控制。点击 Stream 下发控制指令。"
-    MainMode.POSITION -> "当前模式：位置控制。点击 Stream 下发控制指令。"
-    MainMode.PUSH_PULL -> "当前模式：推拉模式。点击 Stream 下发触发指令。"
-    MainMode.CRADLE -> ""
+private fun mainModeGuideSteps(mode: MainMode): List<String> = when (mode) {
+    MainMode.SPEED -> listOf(
+        "选择一个合适的手机握持姿势作为起始点",
+        "点击下方按钮开启功能",
+        "改变手机俯仰角控制座椅运动速度，偏角越大速度越快"
+    )
+    MainMode.POSITION -> listOf(
+        "选择一个合适的手机握持姿势作为起始点",
+        "点击下方按钮开启功能",
+        "改变手机俯仰角控制座椅运动位置，偏角越大移动越远"
+    )
+    MainMode.PUSH_PULL -> listOf(
+        "竖直握持手机，屏幕面向自己",
+        "点击下方按钮开启功能",
+        "将手机向前加速推动，座椅向前；手机向后加速回拉，座椅向后运动；缓慢移动手机则座椅不动"
+    )
+    MainMode.CRADLE -> emptyList()
 }
 
 @Composable

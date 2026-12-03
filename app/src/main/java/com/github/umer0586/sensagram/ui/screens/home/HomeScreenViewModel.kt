@@ -72,6 +72,10 @@ class HomeScreenViewModel(application: Application) : AndroidViewModel(applicati
     @SuppressLint("StaticFieldLeak")
     private lateinit var sensorStreamingService: SensorStreamingService
 
+    // 用户最后一次点击的模式：同步判定重复点击 / 快速回切，
+    // 避免依赖随着 DataStore 异步回流的 uiState.mainMode 产生竞态
+    private var lastRequestedMode: MainMode? = null
+
 
     init {
 
@@ -157,16 +161,19 @@ class HomeScreenViewModel(application: Application) : AndroidViewModel(applicati
                 //applicationContext.stopService(Intent(applicationContext, StreamingService::class.java))
             }
             is HomeScreenEvent.OnModeSelected -> {
-                // 顶层模式互斥切换：正在推流时先下发停止报文，终止设备正在执行的动作；
-                // Stream 关闭时不发报文（socket 已关闭），仅更新并持久化模式。
-                if (event.mode != _uiState.value.mainMode) {
-                    if (_uiState.value.isStreaming && ::sensorStreamingService.isInitialized) {
-                        sensorStreamingService.sendCommand(ControlCommand.stop())
-                    }
-                    viewModelScope.launch {
-                        val current = settingsRepository.setting.first()
-                        settingsRepository.saveSetting(current.copy(mainMode = event.mode))
-                    }
+                // 顶层模式互斥切换：立即持久化新模式（进程被杀后，下次开流仍按该模式自动下发报文）；
+                // 推流中的 stop → 缓冲 → 新模式报文时序由 Service 负责（见 switchMainMode）。
+                val currentMode = lastRequestedMode ?: _uiState.value.mainMode
+                if (event.mode == currentMode) return
+                lastRequestedMode = event.mode
+
+                viewModelScope.launch {
+                    val current = settingsRepository.setting.first()
+                    settingsRepository.saveSetting(current.copy(mainMode = event.mode))
+                }
+
+                if (::sensorStreamingService.isInitialized) {
+                    sensorStreamingService.switchMainMode(event.mode)
                 }
             }
             is HomeScreenEvent.OnCradleCommand -> {

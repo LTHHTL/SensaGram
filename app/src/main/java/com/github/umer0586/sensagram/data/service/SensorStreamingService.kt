@@ -42,6 +42,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -52,6 +53,7 @@ class SensorStreamingService : Service() {
     private var sensorStreamer: SensorStreamer? = null
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private var sensorsSelectionJob: Job? = null
+    private var modeSwitchJob: Job? = null
 
     private var streamingStartedCallBack: ((StreamingInfo) -> Unit)? = null
     private var streamingStoppedCallBack: (() -> Unit)? = null
@@ -72,6 +74,9 @@ class SensorStreamingService : Service() {
 
         // cannot be zero
         const val ON_GOING_NOTIFICATION_ID = 332
+
+        // 主模式切换时 stop 与 mode 报文之间的缓冲时间，等待设备停车
+        private const val MODE_SWITCH_DELAY_MS = 500L
 
 
         // Broadcast intent action (published by other app's component) to stop server thread
@@ -203,10 +208,36 @@ class SensorStreamingService : Service() {
         sensorStreamer?.sendCommand(jsonCommand)
     }
 
+    /**
+     * 主模式切换：推流中先下发 stop 终止设备当前动作，
+     * 缓冲 [MODE_SWITCH_DELAY_MS] 后再下发新模式的模式报文；
+     * 摇篮复现没有模式报文，只下发 stop。
+     * 快速连续切换时取消上一个延迟任务，保证最后一次选择生效。
+     * 未推流时不发报文（socket 已关闭），开流时会按持久化的主模式自动下发。
+     */
+    fun switchMainMode(mode: MainMode) {
+        modeSwitchJob?.cancel()
+
+        if (!isStreaming) return
+
+        sensorStreamer?.sendCommand(ControlCommand.stop())
+
+        if (mode == MainMode.CRADLE) return
+
+        modeSwitchJob = scope.launch {
+            delay(MODE_SWITCH_DELAY_MS)
+            // 延迟期间可能已停流 / 服务销毁，发送前再校验一次
+            if (isStreaming) {
+                sensorStreamer?.sendCommand(ControlCommand.mainMode(mode))
+            }
+        }
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         Log.d(TAG, "onDestroy()")
-        sensorStreamer?.stopStreaming()
+        // 服务销毁（如 App 被划掉）时也尽力下发 stop，避免设备带着旧动作继续运行
+        sensorStreamer?.stopStreaming(ControlCommand.stop())
         stopForeground()
         scope.cancel()
 
@@ -273,7 +304,9 @@ class SensorStreamingService : Service() {
     }
 
     fun stopStreaming() {
-        sensorStreamer?.stopStreaming()
+        modeSwitchJob?.cancel()
+        // 停止控制：先下发 stop（在关闭 socket 前于发送线程出队），再停止推流
+        sensorStreamer?.stopStreaming(ControlCommand.stop())
         // We stop the service's foreground status but keep it running in the background.
         // In other words, we call stopForeground() but not stopSelf().
         stopForeground()

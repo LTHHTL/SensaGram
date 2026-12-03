@@ -108,15 +108,45 @@ class SensorStreamer(
         isStreaming = true
     }
 
-    fun stopStreaming() {
+    /**
+     * 停止推流。[finalCommand] 非空时（如 stop 报文），先在发送线程把它送出再关闭 socket，
+     * 避免"停止控制"后设备仍在动作；发送与关闭放在同一线程，保证报文先于 socket 关闭出队。
+     */
+    fun stopStreaming(finalCommand: String? = null) {
+
+        if (!isStreaming)
+            return
+
         sensors.forEach {
             sensorManager.unregisterListener(this, it)
         }
 
         onStop?.invoke()
 
-        if (!datagramSocket.isClosed)
-            datagramSocket.close()
+        if (!datagramSocket.isClosed) {
+            if (finalCommand != null && ::handler.isInitialized) {
+                // 插队发送：stop 优先于已排队的传感器数据包
+                handler.postAtFrontOfQueue {
+                    try {
+                        val bytes = finalCommand.toByteArray()
+                        datagramSocket.send(
+                            DatagramPacket(
+                                bytes,
+                                bytes.size,
+                                InetAddress.getByName(address),
+                                portNo
+                            )
+                        )
+                    } catch (e: Exception) {
+                        onError?.invoke(e)
+                    } finally {
+                        datagramSocket.close()
+                    }
+                }
+            } else {
+                datagramSocket.close()
+            }
+        }
 
         isStreaming = false
         disableGPSStreaming()

@@ -52,8 +52,8 @@ class HomeScreenContentTest {
                 onUiEvent = {}
             )
         }
-        composeTestRule.onNodeWithText("Stream")
-            .assertIsDisplayed() // Stream button should be visible
+        composeTestRule.onNodeWithText("开始")
+            .assertIsDisplayed() // Start button should be visible
         composeTestRule.onNodeWithTag("InfoCard").assertIsNotDisplayed()
     }
 
@@ -86,8 +86,8 @@ class HomeScreenContentTest {
         }
         composeTestRule.onNodeWithText(infoCardWarningNoSensorSelected)
             .assertIsDisplayed() // Warning should be visible
-        composeTestRule.onNodeWithText("Stop")
-            .assertIsDisplayed() // stream controller button should show text "Stop"
+        composeTestRule.onNodeWithText("停止")
+            .assertIsDisplayed() // stream controller button should show text "停止"
     }
 
 
@@ -105,7 +105,7 @@ class HomeScreenContentTest {
         composeTestRule.onNodeWithText(infoCardSuccessCountSensorSelected)
             .assertIsDisplayed() // Success message with sensor count
         composeTestRule.onNodeWithText(infoCardMessageSendingDataTo).assertIsDisplayed()
-        composeTestRule.onNodeWithText("Stop").assertIsDisplayed()
+        composeTestRule.onNodeWithText("停止").assertIsDisplayed()
 
     }
 

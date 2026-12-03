@@ -21,22 +21,28 @@ package com.github.umer0586.sensagram.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.github.umer0586.sensagram.data.model.CradleCommand
 import com.github.umer0586.sensagram.ui.theme.SensaGramTheme
 
 /**
- * 区块 2（摇篮复现）：4 个独立按钮。
+ * 区块 2（摇篮复现）：2x2 动作按钮。
  * 点击 = 直接下发对应报文，App 不做互斥、不锁按钮、不做状态流转。
- * 唯一约束：Stream 关闭（streamOpen = false）时置灰不可点击（仅 UI 层面禁用）。
+ * 唯一约束：未开始控制（streamOpen = false）时置灰不可点击，并显示提示（仅 UI 层面禁用）。
  */
 @Composable
 fun CradleControlPanel(
@@ -51,15 +57,47 @@ fun CradleControlPanel(
             .testTag("CradleControlPanel"),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        CradleCommand.entries.forEach { command ->
-            Button(
+        if (!streamOpen) {
+            Text(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("CradleButton_${command.name}"),
-                enabled = streamOpen,
-                onClick = { onCommand(command) }
+                    .testTag("CradleHint"),
+                text = "未开始控制：开始控制后按钮可用",
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        CradleCommand.entries.chunked(2).forEach { rowCommands ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(command.label())
+                rowCommands.forEach { command ->
+                    FilledTonalButton(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(52.dp)
+                            .testTag("CradleButton_${command.name}"),
+                        enabled = streamOpen,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = if (command == CradleCommand.STOP_REPLAY) {
+                            ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                                contentColor = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                        } else {
+                            ButtonDefaults.filledTonalButtonColors()
+                        },
+                        onClick = { onCommand(command) }
+                    ) {
+                        Text(
+                            text = command.label(),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
             }
         }
     }

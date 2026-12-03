@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -54,6 +55,15 @@ fun StreamControllerButton(
                 .size(buttonSize)
                 .align(alignment = Alignment.Center),
             shape = CircleShape,
+            colors = if (isStreaming) {
+                ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError
+                )
+            } else {
+                ButtonDefaults.buttonColors()
+            },
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 8.dp),
             onClick = {
 
                 if (!isStreaming)
@@ -64,11 +74,10 @@ fun StreamControllerButton(
 
         ) {
 
-            if (isStreaming) {
-                Text("Stop")
-            } else {
-                Text("Stream")
-            }
+            Text(
+                text = if (isStreaming) "停止" else "开始",
+                style = MaterialTheme.typography.titleMedium
+            )
 
         }
 
@@ -78,7 +87,7 @@ fun StreamControllerButton(
                     .size(buttonSize - 5.dp)
                     .align(alignment = Alignment.Center)
                     .testTag("CircularProgressIndicator"),
-                color = MaterialTheme.colorScheme.onPrimary,
+                color = MaterialTheme.colorScheme.onError,
             )
 
     }

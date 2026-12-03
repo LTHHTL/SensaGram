@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
@@ -33,8 +34,9 @@ import com.github.umer0586.sensagram.data.model.MainMode
 import com.github.umer0586.sensagram.ui.theme.SensaGramTheme
 
 /**
- * 区块 1：顶层主模式 Tab，4 选 1 互斥单选。
- * 点击回调交给 ViewModel：切换时下发停止报文并持久化新模式。
+ * 区块 1：顶层主模式 Tab，4 选 1 互斥单选（策略选择，不是开关）。
+ * 未开始控制时可预选并持久化，开始控制后生效；
+ * 推流中切换时先下发停止报文，500ms 后再下发新模式的模式报文。
  */
 @Composable
 fun MainModeTabs(
@@ -60,6 +62,7 @@ fun MainModeTabs(
                         text = mode.label(),
                         maxLines = 1,
                         fontSize = 13.sp,
+                        fontWeight = if (mode == selectedMode) FontWeight.SemiBold else FontWeight.Normal,
                         textAlign = TextAlign.Center
                     )
                 }
@@ -68,7 +71,7 @@ fun MainModeTabs(
     }
 }
 
-private fun MainMode.label(): String = when (this) {
+internal fun MainMode.label(): String = when (this) {
     MainMode.SPEED -> "速度控制"
     MainMode.POSITION -> "位置控制"
     MainMode.PUSH_PULL -> "推拉模式"

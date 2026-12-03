@@ -39,11 +39,11 @@ class StreamControllerButtonTest {
         }
 
         composeTestRule
-            .onNodeWithText("Stream")
+            .onNodeWithText("开始")
             .assertIsDisplayed()
 
         composeTestRule
-            .onNodeWithText("Stream")
+            .onNodeWithText("开始")
             .assert(hasClickAction())
             .performClick()
 
@@ -64,11 +64,11 @@ class StreamControllerButtonTest {
         }
 
         composeTestRule
-            .onNodeWithText("Stop")
+            .onNodeWithText("停止")
             .assertIsDisplayed()
 
         composeTestRule
-            .onNodeWithText("Stop")
+            .onNodeWithText("停止")
             .assert(hasClickAction())
             .performClick()
 
