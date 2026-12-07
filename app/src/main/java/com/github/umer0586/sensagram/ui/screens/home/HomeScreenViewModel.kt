@@ -29,11 +29,14 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.umer0586.sensagram.data.model.ControlCommand
 import com.github.umer0586.sensagram.data.model.CradleCommand
+import com.github.umer0586.sensagram.data.model.CradleState
 import com.github.umer0586.sensagram.data.model.MainMode
 import com.github.umer0586.sensagram.data.repository.SettingsRepositoryImp
 import com.github.umer0586.sensagram.data.service.SensorStreamingService
 import com.github.umer0586.sensagram.data.service.StreamingServiceBindHelper
 import com.github.umer0586.sensagram.data.streamer.StreamingInfo
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -44,7 +47,8 @@ data class HomeScreenUiState(
     val isStreaming: Boolean = false,
     val streamingInfo: StreamingInfo? = null,
     val selectedSensorsCount : Int = 0,
-    val mainMode: MainMode = MainMode.SPEED
+    val mainMode: MainMode = MainMode.SPEED,
+    val cradleState: CradleState = CradleState.MANUAL
 )
 
 sealed interface HomeScreenEvent {
@@ -75,6 +79,9 @@ class HomeScreenViewModel(application: Application) : AndroidViewModel(applicati
     // 避免依赖随着 DataStore 异步回流的 uiState.mainMode 产生竞态
     private var lastRequestedMode: MainMode? = null
 
+    // 录制 20s 自动完成的计时任务，状态重置 / 切模式 / 停流时取消
+    private var recordingTimerJob: Job? = null
+
 
     init {
 
@@ -95,6 +102,8 @@ class HomeScreenViewModel(application: Application) : AndroidViewModel(applicati
             Log.d(TAG, "onServiceConnected()")
             sensorStreamingService = service
 
+            // 重连后照常回显推流状态，摇篮状态统一回到手动摇篮
+            resetCradleState()
             _uiState.update {
                 it.copy(
                     isStreaming = sensorStreamingService.isStreaming,
@@ -106,6 +115,7 @@ class HomeScreenViewModel(application: Application) : AndroidViewModel(applicati
                 onStart = { info ->
                     Log.d(TAG, "onStreamingStarted()")
 
+                    resetCradleState()
                     _uiState.update {
                         it.copy(
                             isStreaming = true,
@@ -116,6 +126,7 @@ class HomeScreenViewModel(application: Application) : AndroidViewModel(applicati
                 },
                 onStop = {
                     Log.d(TAG, "onStreamingStopped()")
+                    resetCradleState()
                     _uiState.update {
                         it.copy(
                             isStreaming = false,
@@ -127,6 +138,7 @@ class HomeScreenViewModel(application: Application) : AndroidViewModel(applicati
                 onError = {
                     Log.d(TAG, "onStreamingError()")
 
+                    resetCradleState()
                     _uiState.update {
                         it.copy(
                             isStreaming = false,
@@ -166,6 +178,9 @@ class HomeScreenViewModel(application: Application) : AndroidViewModel(applicati
                 if (event.mode == currentMode) return
                 lastRequestedMode = event.mode
 
+                // 切换模式后摇篮状态栏回到手动摇篮（录制计时一并取消）
+                resetCradleState()
+
                 viewModelScope.launch {
                     // 只写主模式键：不整体写回 Setting，避免与传感器选择等其他写入并发时
                     // 用旧值覆盖已选传感器列表（传感器列表为空会导致开流后只发命令、没有 IMU 数据）
@@ -177,13 +192,49 @@ class HomeScreenViewModel(application: Application) : AndroidViewModel(applicati
                 }
             }
             is HomeScreenEvent.OnCradleCommand -> {
-                // 点击 = 直接下发报文，不做互斥 / 状态校验，设备端负责冲突与状态管理。
-                // UI 层已保证 Stream 关闭时按钮不可点击；此处仅防服务未绑定。
-                if (::sensorStreamingService.isInitialized) {
-                    sensorStreamingService.sendCommand(ControlCommand.cradle(event.command))
-                }
+                handleCradleCommand(event.command)
             }
         }
+    }
+
+    /**
+     * 摇篮动作：先下发报文，再按 App 侧交互流程维护状态栏。
+     * - 录制：进入「录制中」，20s 后自动切换为「录制完成」；
+     * - 重播：「重播中」；停止重播 / 手动摇篮：回到「手动摇篮」。
+     * 报文本身不做互斥，冲突与真实动作由设备端负责。
+     */
+    private fun handleCradleCommand(command: CradleCommand) {
+        // 录制中忽略再次点击，避免计时被打断、设备重复开始录制
+        if (command == CradleCommand.RECORD && _uiState.value.cradleState == CradleState.RECORDING) return
+
+        // UI 层已保证 Stream 关闭时按钮不可点击；此处仅防服务未绑定
+        if (::sensorStreamingService.isInitialized) {
+            sensorStreamingService.sendCommand(ControlCommand.cradle(command))
+        }
+
+        when (command) {
+            CradleCommand.RECORD -> {
+                recordingTimerJob?.cancel()
+                _uiState.update { it.copy(cradleState = CradleState.RECORDING) }
+                recordingTimerJob = viewModelScope.launch {
+                    delay(RECORDING_DURATION_MS)
+                    _uiState.update { it.copy(cradleState = CradleState.RECORDED) }
+                }
+            }
+            CradleCommand.MANUAL -> resetCradleState()
+            CradleCommand.REPLAY -> {
+                recordingTimerJob?.cancel()
+                recordingTimerJob = null
+                _uiState.update { it.copy(cradleState = CradleState.REPLAYING) }
+            }
+            CradleCommand.STOP_REPLAY -> resetCradleState()
+        }
+    }
+
+    private fun resetCradleState() {
+        recordingTimerJob?.cancel()
+        recordingTimerJob = null
+        _uiState.update { it.copy(cradleState = CradleState.MANUAL) }
     }
 
     override fun onCleared() {
@@ -199,6 +250,9 @@ class HomeScreenViewModel(application: Application) : AndroidViewModel(applicati
 
     companion object {
         private val TAG = HomeScreenViewModel::class.java.simpleName
+
+        // 录制固定时长：点击录制后 20s 自动视为录制完成
+        private const val RECORDING_DURATION_MS = 20_000L
     }
 }
 

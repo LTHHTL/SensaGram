@@ -37,7 +37,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
@@ -155,8 +154,7 @@ fun HomeScreenContent(
                     InfoCard(
                         modifier = Modifier.testTag("InfoCard"),
                         text = "sending data to\n${it.address}:${it.portNo}",
-                        warningText = if (count == 0) "No Sensor Selected" else null,
-                        successText = if (count != 0) "$count sensor${if (count > 1) "s" else ""} selected" else null
+                        warningText = if (count == 0) "No Sensor Selected" else null
                     )
                 }
             }
@@ -206,7 +204,7 @@ fun HomeScreenContent(
 /**
  * 区块 2：动态面板。
  * 速度 / 位置 / 推拉：状态徽标 + 可收起的模式说明（默认展开，点击收起）；
- * 摇篮复现：2x2 动作按钮 + 简短说明，未开始控制时按钮置灰并给出提示。
+ * 摇篮复现：状态栏 + 录制 / 手动摇篮 / 重播切换按钮 + 简短说明，未开始控制时按钮置灰并给出提示。
  */
 @Composable
 private fun ModePanel(
@@ -224,6 +222,7 @@ private fun ModePanel(
         ) {
             CradleControlPanel(
                 streamOpen = uiState.isStreaming,
+                cradleState = uiState.cradleState,
                 onCommand = { onUiEvent(HomeScreenEvent.OnCradleCommand(it)) }
             )
             ModeGuideCard(
@@ -300,8 +299,8 @@ private fun mainModeGuideSteps(mode: MainMode): List<String> = when (mode) {
     )
     MainMode.CRADLE -> listOf(
         "点击下方按钮开始控制，自动进入手动摇篮",
-        "竖直握持手机，移动手机即可带动摇篮运动",
-        "「录制」记录动作，「重播」回放，「停止重播」结束"
+        "点击「录制」开始录制，录制 20 秒后自动完成",
+        "点击「重播」回放，点击「停止重播」回到手动摇篮"
     )
 }
 
@@ -338,43 +337,10 @@ private fun WarningText(
 
 
 @Composable
-private fun SuccessText(
-    modifier: Modifier = Modifier,
-    text: String
-){
-    Row(
-        modifier = modifier
-            .padding(5.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(color = MaterialTheme.colorScheme.secondaryContainer)
-        ,
-        horizontalArrangement = Arrangement.SpaceEvenly,
-    ) {
-        val contentPadding = 7.dp
-        Icon(
-            modifier = Modifier
-                .padding(contentPadding)
-                .size(20.dp),
-            imageVector = Icons.Filled.Check,
-            contentDescription = "Warning",
-
-            )
-        Text(
-            modifier = Modifier.padding(contentPadding),
-            text = text,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
-            fontSize = 13.sp
-        )
-    }
-}
-
-
-@Composable
 private fun InfoCard(
     modifier: Modifier = Modifier,
     text : String,
-    warningText : String? = null,
-    successText : String? = null
+    warningText : String? = null
 ) {
     ElevatedCard(
         modifier = modifier,
@@ -388,12 +354,6 @@ private fun InfoCard(
                 )
             }
 
-            successText?.let{
-                SuccessText(
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                    text = it
-                )
-            }
             Text(
                 modifier = Modifier
                     .padding(top = 5.dp, start = 20.dp, end = 20.dp, bottom = 10.dp)
@@ -492,11 +452,6 @@ private fun InfoCardPreview(){
             InfoCard(
                 text = "sending data to \n 192.168.1.1:5000",
                 warningText = "No Sensor Selected"
-            )
-
-            InfoCard(
-                text = "sending data to \n 192.168.1.1:5000",
-                successText = "3 sensors selected"
             )
 
         }

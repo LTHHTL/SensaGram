@@ -4,12 +4,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.github.umer0586.sensagram.data.model.CradleCommand
+import com.github.umer0586.sensagram.data.model.CradleState
 import com.github.umer0586.sensagram.data.model.MainMode
 import com.github.umer0586.sensagram.ui.screens.home.HomeScreenContent
 import com.github.umer0586.sensagram.ui.screens.home.HomeScreenEvent
@@ -90,7 +92,7 @@ class MainModeUiTest {
     }
 
     @Test
-    fun cradleMode_streamClosed_allFourButtonsDisabled() {
+    fun cradleMode_streamClosed_buttonsDisabled_andStatusShowsManual() {
         composeTestRule.setContent {
             HomeScreenContent(
                 uiState = HomeScreenUiState(
@@ -100,15 +102,20 @@ class MainModeUiTest {
                 onUiEvent = {}
             )
         }
-        CradleCommand.entries.forEach { command ->
-            composeTestRule.onNodeWithTag("CradleButton_${command.name}")
-                .assertIsNotEnabled()
+        listOf(
+            "CradleButton_RECORD",
+            "CradleButton_MANUAL",
+            "CradleButton_REPLAY"
+        ).forEach { tag ->
+            composeTestRule.onNodeWithTag(tag).assertIsNotEnabled()
         }
         composeTestRule.onNodeWithTag("CradleHint").assertIsDisplayed()
+        // 初始状态栏为手动摇篮
+        composeTestRule.onNodeWithTag("CradleStatusText").assertTextEquals("手动摇篮")
     }
 
     @Test
-    fun cradleMode_streamOpen_buttonsEnabled_clickEmitsCommandDirectly() {
+    fun cradleMode_streamOpen_clickEmitsCommands() {
         val events = mutableListOf<HomeScreenEvent>()
         composeTestRule.setContent {
             HomeScreenContent(
@@ -119,12 +126,82 @@ class MainModeUiTest {
                 onUiEvent = { events.add(it) }
             )
         }
-        CradleCommand.entries.forEach { command ->
-            composeTestRule.onNodeWithTag("CradleButton_${command.name}")
-                .assertIsEnabled()
-                .performClick()
-            assertEquals(HomeScreenEvent.OnCradleCommand(command), events.last())
+        composeTestRule.onNodeWithTag("CradleButton_RECORD")
+            .assertIsEnabled()
+            .performClick()
+        assertEquals(HomeScreenEvent.OnCradleCommand(CradleCommand.RECORD), events.last())
+
+        composeTestRule.onNodeWithTag("CradleButton_MANUAL")
+            .assertIsEnabled()
+            .performClick()
+        assertEquals(HomeScreenEvent.OnCradleCommand(CradleCommand.MANUAL), events.last())
+
+        composeTestRule.onNodeWithTag("CradleButton_REPLAY")
+            .assertIsEnabled()
+            .performClick()
+        assertEquals(HomeScreenEvent.OnCradleCommand(CradleCommand.REPLAY), events.last())
+    }
+
+    @Test
+    fun cradleMode_recordButton_showsRecordingThenCompleted() {
+        val cradleState = mutableStateOf(CradleState.MANUAL)
+        composeTestRule.setContent {
+            HomeScreenContent(
+                uiState = HomeScreenUiState(
+                    mainMode = MainMode.CRADLE,
+                    isStreaming = true,
+                    cradleState = cradleState.value
+                ),
+                onUiEvent = { event ->
+                    if (event == HomeScreenEvent.OnCradleCommand(CradleCommand.RECORD)) {
+                        cradleState.value = CradleState.RECORDING
+                    }
+                }
+            )
         }
+        composeTestRule.onNodeWithTag("CradleButton_RECORD").assertTextEquals("录制")
+        composeTestRule.onNodeWithTag("CradleStatusText").assertTextEquals("手动摇篮")
+
+        composeTestRule.onNodeWithTag("CradleButton_RECORD").performClick()
+        // 点击后按钮与状态栏均显示录制中
+        composeTestRule.onNodeWithTag("CradleStatusText").assertTextEquals("录制中")
+        composeTestRule.onNodeWithTag("CradleButton_RECORD").assertTextEquals("录制中")
+
+        // ViewModel 在 20s 后切到录制完成，按钮恢复为录制
+        composeTestRule.runOnIdle { cradleState.value = CradleState.RECORDED }
+        composeTestRule.onNodeWithTag("CradleStatusText").assertTextEquals("录制完成")
+        composeTestRule.onNodeWithTag("CradleButton_RECORD").assertTextEquals("录制")
+    }
+
+    @Test
+    fun cradleMode_replayButton_togglesBetweenReplayAndStopReplay() {
+        val cradleState = mutableStateOf(CradleState.MANUAL)
+        composeTestRule.setContent {
+            HomeScreenContent(
+                uiState = HomeScreenUiState(
+                    mainMode = MainMode.CRADLE,
+                    isStreaming = true,
+                    cradleState = cradleState.value
+                ),
+                onUiEvent = { event ->
+                    // 模拟 ViewModel 的状态流转
+                    when ((event as? HomeScreenEvent.OnCradleCommand)?.command) {
+                        CradleCommand.REPLAY -> cradleState.value = CradleState.REPLAYING
+                        CradleCommand.STOP_REPLAY -> cradleState.value = CradleState.MANUAL
+                        else -> Unit
+                    }
+                }
+            )
+        }
+        composeTestRule.onNodeWithTag("CradleButton_REPLAY").assertTextEquals("重播")
+
+        composeTestRule.onNodeWithTag("CradleButton_REPLAY").performClick()
+        composeTestRule.onNodeWithTag("CradleStatusText").assertTextEquals("重播中")
+        composeTestRule.onNodeWithTag("CradleButton_REPLAY").assertTextEquals("停止重播")
+
+        composeTestRule.onNodeWithTag("CradleButton_REPLAY").performClick()
+        composeTestRule.onNodeWithTag("CradleStatusText").assertTextEquals("手动摇篮")
+        composeTestRule.onNodeWithTag("CradleButton_REPLAY").assertTextEquals("重播")
     }
 
     @Test

@@ -35,8 +35,6 @@ class HomeScreenContentTest {
     private val infoCardMessageSendingDataTo
         get() = "sending data to\n${streamingInfo.address}:${streamingInfo.portNo}"
     private val infoCardWarningNoSensorSelected = "No Sensor Selected"
-    private val count get() = uiState.selectedSensorsCount
-    private val infoCardSuccessCountSensorSelected get() = "$count sensor${if (count > 1) "s" else ""} selected"
 
 
     @get:Rule
@@ -92,7 +90,7 @@ class HomeScreenContentTest {
 
 
     @Test
-    fun streamingState_displaysSuccessMessageWithSensorCount() {
+    fun streamingState_hidesSensorSelectedCount() {
         this.uiState = uiState.copy(isStreaming = true, selectedSensorsCount = 2)
 
         composeTestRule.setContent {
@@ -102,9 +100,9 @@ class HomeScreenContentTest {
             )
         }
 
-        composeTestRule.onNodeWithText(infoCardSuccessCountSensorSelected)
-            .assertIsDisplayed() // Success message with sensor count
         composeTestRule.onNodeWithText(infoCardMessageSendingDataTo).assertIsDisplayed()
+        // 页面不再展示 "X sensors selected" 组件
+        composeTestRule.onNodeWithText("2 sensors selected").assertDoesNotExist()
         composeTestRule.onNodeWithText("停止").assertIsDisplayed()
 
     }
