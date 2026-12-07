@@ -20,15 +20,12 @@ jobs:
         with:
           java-version: '17'
           distribution: 'zulu'
+          # 使用 setup-java 自带的 Gradle 缓存（键包含 gradle 文件哈希，自动失效）；
+          # 避免手动缓存整个 ~/.gradle/caches 把“找不到依赖”的元数据一并缓存，导致后续重跑直接失败
+          cache: 'gradle'
 
       - name: 赋予gradlew执行权限
         run: chmod +x ./gradlew
-
-      - name: Gradle缓存，加速后续编译
-        uses: actions/cache@v5
-        with:
-          path: ~/.gradle/caches
-          key: gradle-${{ github.sha }}
 
       - name: 编译Debug APK
         run: ./gradlew assembleDebug --stacktrace
