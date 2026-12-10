@@ -1,11 +1,19 @@
 name: Build SensaGram Debug APK
 # 触发规则：
-# 1. 推送v开头tag自动打包并生成Release
-# 2. 可以在Actions页面手动点击Run workflow触发构建
+# 1. 任意分支推送（代码有变更）时自动构建，产物上传到 Actions Artifact
+# 2. 推送 v 开头 tag 时自动打包并生成 Release
+# 3. 可以在 Actions 页面手动点击 Run workflow 触发构建
 on:
   push:
+    branches:
+      - '**'
     tags:
       - 'v*'
+    # 纯文档/元数据变更不触发构建；tag 推送不受 paths 过滤影响
+    paths-ignore:
+      - '**/*.md'
+      - 'LICENSE'
+      - 'fastlane/**'
   workflow_dispatch:
 
 jobs:
