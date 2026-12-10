@@ -62,10 +62,11 @@ import com.github.umer0586.sensagram.ui.theme.SensaGramTheme
 /**
  * 区块 2（摇篮复现）：状态栏 + 动作按钮。
  *
- * - 状态栏展示「手动摇篮 / 录制中 / 录制完成 / 重播中」，初始为手动摇篮；
+ * - 状态栏展示「手动摇篮 / 录制中 / 录制完成 / 重播中 / 暂停」，初始为手动摇篮；
  * - 「录制」按钮点击后变色并显示「录制中」，20s 后由 ViewModel 切到「录制完成」，
- *   按钮恢复为「录制」；
- * - 「重播 / 停止重播」合并为一个随状态切换的按钮；
+ *   按钮恢复为「录制」；录制中不允许重播 / 手动摇篮；
+ * - 「重播 / 停止重播」合并为一个随状态切换的按钮；重播中仅允许按「停止重播」；
+ * - 「停止重播」后进入「暂停」，提示用户按「手动摇篮」或「录制」继续；
  * - 未开始控制（streamOpen = false）时按钮置灰不可点击，并显示提示（仅 UI 层面禁用）。
  */
 @Composable
@@ -77,6 +78,12 @@ fun CradleControlPanel(
 ) {
     val recording = cradleState == CradleState.RECORDING
     val replaying = cradleState == CradleState.REPLAYING
+    val paused = cradleState == CradleState.PAUSED
+
+    // 录制中锁定重播 / 手动摇篮；重播中仅保留停止按钮可操作
+    val recordEnabled = streamOpen && !replaying
+    val manualEnabled = streamOpen && !recording && !replaying
+    val replayToggleEnabled = streamOpen && !recording
 
     Column(
         modifier = modifier
@@ -99,6 +106,18 @@ fun CradleControlPanel(
             )
         }
 
+        if (paused) {
+            Text(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("CradlePausedHint"),
+                text = "已暂停：请按「手动摇篮」或「录制」继续",
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.tertiary
+            )
+        }
+
         // 第一行：录制（双态） / 手动摇篮
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -109,7 +128,7 @@ fun CradleControlPanel(
                     .weight(1f)
                     .height(52.dp)
                     .testTag("CradleButton_RECORD"),
-                enabled = streamOpen,
+                enabled = recordEnabled,
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = if (recording) MaterialTheme.colorScheme.errorContainer
@@ -139,7 +158,7 @@ fun CradleControlPanel(
                     .weight(1f)
                     .height(52.dp)
                     .testTag("CradleButton_MANUAL"),
-                enabled = streamOpen,
+                enabled = manualEnabled,
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.filledTonalButtonColors(),
                 onClick = { onCommand(CradleCommand.MANUAL) }
@@ -157,7 +176,7 @@ fun CradleControlPanel(
                 .fillMaxWidth()
                 .height(52.dp)
                 .testTag("CradleButton_REPLAY"),
-            enabled = streamOpen,
+            enabled = replayToggleEnabled,
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.filledTonalButtonColors(
                 containerColor = if (replaying) MaterialTheme.colorScheme.errorContainer
@@ -246,6 +265,7 @@ internal fun CradleState.label(): String = when (this) {
     CradleState.RECORDING -> "录制中"
     CradleState.RECORDED -> "录制完成"
     CradleState.REPLAYING -> "重播中"
+    CradleState.PAUSED -> "暂停"
 }
 
 private fun CradleState.icon(): ImageVector = when (this) {
@@ -253,6 +273,7 @@ private fun CradleState.icon(): ImageVector = when (this) {
     CradleState.RECORDING -> Icons.Filled.Info // 录制中使用圆点，此分支仅保证 when 穷尽
     CradleState.RECORDED -> Icons.Filled.CheckCircle
     CradleState.REPLAYING -> Icons.Filled.PlayArrow
+    CradleState.PAUSED -> Icons.Filled.Info
 }
 
 @Composable
@@ -261,6 +282,7 @@ private fun CradleState.containerColor(): Color = when (this) {
     CradleState.RECORDING -> MaterialTheme.colorScheme.errorContainer
     CradleState.RECORDED -> MaterialTheme.colorScheme.secondaryContainer
     CradleState.REPLAYING -> MaterialTheme.colorScheme.primaryContainer
+    CradleState.PAUSED -> MaterialTheme.colorScheme.tertiaryContainer
 }
 
 @Composable
@@ -269,6 +291,7 @@ private fun CradleState.contentColor(): Color = when (this) {
     CradleState.RECORDING -> MaterialTheme.colorScheme.onErrorContainer
     CradleState.RECORDED -> MaterialTheme.colorScheme.onSecondaryContainer
     CradleState.REPLAYING -> MaterialTheme.colorScheme.onPrimaryContainer
+    CradleState.PAUSED -> MaterialTheme.colorScheme.onTertiaryContainer
 }
 
 @Preview(showBackground = true)

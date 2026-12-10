@@ -187,7 +187,7 @@ class MainModeUiTest {
                     // 模拟 ViewModel 的状态流转
                     when ((event as? HomeScreenEvent.OnCradleCommand)?.command) {
                         CradleCommand.REPLAY -> cradleState.value = CradleState.REPLAYING
-                        CradleCommand.STOP_REPLAY -> cradleState.value = CradleState.MANUAL
+                        CradleCommand.STOP_REPLAY -> cradleState.value = CradleState.PAUSED
                         else -> Unit
                     }
                 }
@@ -200,8 +200,69 @@ class MainModeUiTest {
         composeTestRule.onNodeWithTag("CradleButton_REPLAY").assertTextEquals("停止重播")
 
         composeTestRule.onNodeWithTag("CradleButton_REPLAY").performClick()
-        composeTestRule.onNodeWithTag("CradleStatusText").assertTextEquals("手动摇篮")
+        // 停止重播后进入暂停状态，并提示继续操作
+        composeTestRule.onNodeWithTag("CradleStatusText").assertTextEquals("暂停")
         composeTestRule.onNodeWithTag("CradleButton_REPLAY").assertTextEquals("重播")
+        composeTestRule.onNodeWithTag("CradlePausedHint").assertIsDisplayed()
+    }
+
+    @Test
+    fun cradleMode_recording_disablesReplayAndManualButtons() {
+        composeTestRule.setContent {
+            HomeScreenContent(
+                uiState = HomeScreenUiState(
+                    mainMode = MainMode.CRADLE,
+                    isStreaming = true,
+                    cradleState = CradleState.RECORDING
+                ),
+                onUiEvent = {}
+            )
+        }
+        // 录制中：重播 / 手动摇篮不可按下，录制按钮保留显示状态
+        composeTestRule.onNodeWithTag("CradleButton_MANUAL").assertIsNotEnabled()
+        composeTestRule.onNodeWithTag("CradleButton_REPLAY").assertIsNotEnabled()
+        composeTestRule.onNodeWithTag("CradleButton_RECORD").assertIsEnabled()
+        composeTestRule.onNodeWithTag("CradleStatusText").assertTextEquals("录制中")
+    }
+
+    @Test
+    fun cradleMode_replaying_onlyStopReplayButtonEnabled() {
+        composeTestRule.setContent {
+            HomeScreenContent(
+                uiState = HomeScreenUiState(
+                    mainMode = MainMode.CRADLE,
+                    isStreaming = true,
+                    cradleState = CradleState.REPLAYING
+                ),
+                onUiEvent = {}
+            )
+        }
+        // 重播中：仅允许「停止重播」
+        composeTestRule.onNodeWithTag("CradleButton_RECORD").assertIsNotEnabled()
+        composeTestRule.onNodeWithTag("CradleButton_MANUAL").assertIsNotEnabled()
+        composeTestRule.onNodeWithTag("CradleButton_REPLAY")
+            .assertIsEnabled()
+            .assertTextEquals("停止重播")
+    }
+
+    @Test
+    fun cradleMode_paused_showsHintAndAllowsContinue() {
+        composeTestRule.setContent {
+            HomeScreenContent(
+                uiState = HomeScreenUiState(
+                    mainMode = MainMode.CRADLE,
+                    isStreaming = true,
+                    cradleState = CradleState.PAUSED
+                ),
+                onUiEvent = {}
+            )
+        }
+        composeTestRule.onNodeWithTag("CradleStatusText").assertTextEquals("暂停")
+        composeTestRule.onNodeWithTag("CradlePausedHint").assertIsDisplayed()
+        // 暂停后录制 / 手动摇篮 / 重播均可操作
+        composeTestRule.onNodeWithTag("CradleButton_RECORD").assertIsEnabled()
+        composeTestRule.onNodeWithTag("CradleButton_MANUAL").assertIsEnabled()
+        composeTestRule.onNodeWithTag("CradleButton_REPLAY").assertIsEnabled()
     }
 
     @Test

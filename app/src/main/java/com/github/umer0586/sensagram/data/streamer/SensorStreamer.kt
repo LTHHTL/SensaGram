@@ -91,6 +91,10 @@ class SensorStreamer(
          if (isStreaming)
             return
 
+        // 上次停止后 HandlerThread 已退出，Thread 不能重复 start，需要重新创建
+        if (handlerThread.state != Thread.State.NEW) {
+            handlerThread = HandlerThread("Handler Thread")
+        }
         handlerThread.start()
         handler = Handler(handlerThread.looper)
 
@@ -150,6 +154,12 @@ class SensorStreamer(
 
         isStreaming = false
         disableGPSStreaming()
+
+        // 停止后回收 HandlerThread：息屏停流会反复触发 start/stop，
+        // 不回收会随切换次数累积空闲线程
+        if (handlerThread.isAlive) {
+            handlerThread.quitSafely()
+        }
     }
 
     /**

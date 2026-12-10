@@ -19,16 +19,22 @@
 
 package com.github.umer0586.sensagram.data.service
 
+import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import com.github.umer0586.sensagram.MainActivity
 import com.github.umer0586.sensagram.R
 import com.github.umer0586.sensagram.data.model.ControlCommand
@@ -59,6 +65,14 @@ class SensorStreamingService : Service() {
     private var streamingStartedCallBack: ((StreamingInfo) -> Unit)? = null
     private var streamingStoppedCallBack: (() -> Unit)? = null
     private var streamingErrorCallBack : ((Exception) -> Unit)? = null
+
+    // —— 屏幕联动的休眠与推流策略 ——
+    // 亮屏（无论 App 在前台还是后台）时持有 PARTIAL_WAKE_LOCK 持续推流；
+    // 息屏时立即停止推流（发送 stop 报文、注销传感器、关闭 socket、移除通知）并释放唤醒锁，
+    // 重新亮屏后保持停止，需用户手动点击「开始」恢复。屏幕监听仅在推流期间生效。
+    private var streamingWakeLock: PowerManager.WakeLock? = null
+    private var screenStateReceiver: BroadcastReceiver? = null
+    private var screenReceiverRegistered = false
 
     var isStreaming: Boolean = false
         get() =  sensorStreamer?.isStreaming ?: false
@@ -155,6 +169,8 @@ class SensorStreamingService : Service() {
         }
 
         sensorStreamer?.onStreamingStarted { info ->
+            // 推流开始：按屏幕状态接管休眠策略（亮屏不休眠，息屏允许休眠）
+            startKeepAwakeWhileScreenOn()
             streamingStartedCallBack?.invoke(info)
             val notificationIntent = Intent(applicationContext, MainActivity::class.java)
             val pendingIntent =
@@ -182,6 +198,7 @@ class SensorStreamingService : Service() {
 
         sensorStreamer?.onStreamingStopped {
 
+            stopKeepAwake()
             streamingStoppedCallBack?.invoke()
             stopForeground()
 
@@ -245,9 +262,72 @@ class SensorStreamingService : Service() {
         Log.d(TAG, "onDestroy()")
         // 服务销毁（如 App 被划掉）时也尽力下发 stop，避免设备带着旧动作继续运行
         sensorStreamer?.stopStreaming(ControlCommand.stop())
+        stopKeepAwake()
         stopForeground()
         scope.cancel()
 
+    }
+
+    /**
+     * 开始监听屏幕状态并持有唤醒锁：
+     * - 屏幕亮（App 在前台或后台）：持有 PARTIAL_WAKE_LOCK，传感器采集与 UDP 发送不被休眠中断；
+     * - 屏幕灭（息屏）：立即停止推流并释放唤醒锁，允许设备进入休眠；
+     *   重新亮屏后保持停止状态，由用户手动点击「开始」恢复推流。
+     * 仅在推流期间生效，停流 / 服务销毁时统一注销与释放。
+     */
+    private fun startKeepAwakeWhileScreenOn() {
+        if (screenReceiverRegistered) return
+
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                when (intent?.action) {
+                    // 亮屏：仅在仍在推流（如息屏停流的边缘情况）时补持锁；
+                    // 正常流程下息屏已停流，需用户手动点击「开始」才会重新推流
+                    Intent.ACTION_SCREEN_ON -> if (isStreaming) acquireStreamingWakeLock()
+                    // 息屏：立即停止推流并释放唤醒锁，设备与 App 都进入空闲状态，
+                    // 避免 CPU 休眠后数据发不出去、UI 却仍显示推流中
+                    Intent.ACTION_SCREEN_OFF -> {
+                        releaseStreamingWakeLock()
+                        if (isStreaming) stopStreaming()
+                    }
+                }
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+        }
+        ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        screenStateReceiver = receiver
+        screenReceiverRegistered = true
+
+        // 按当前屏幕状态初始化（推流开始时屏幕可能已经是亮的）
+        val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (powerManager.isInteractive) acquireStreamingWakeLock()
+    }
+
+    /** 注销屏幕监听并释放唤醒锁，可重复调用。停流 / 服务销毁时调用。 */
+    private fun stopKeepAwake() {
+        if (screenReceiverRegistered) {
+            screenStateReceiver?.let { unregisterReceiver(it) }
+            screenStateReceiver = null
+            screenReceiverRegistered = false
+        }
+        releaseStreamingWakeLock()
+    }
+
+    @SuppressLint("WakelockTimeout")
+    private fun acquireStreamingWakeLock() {
+        val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+        val lock = streamingWakeLock ?: powerManager
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SensaGram::SensorStreamingWakeLock")
+            .apply { setReferenceCounted(false) }
+            .also { streamingWakeLock = it }
+        if (!lock.isHeld) lock.acquire()
+    }
+
+    private fun releaseStreamingWakeLock() {
+        streamingWakeLock?.let { if (it.isHeld) it.release() }
     }
 
     // Binder given to clients
@@ -314,6 +394,8 @@ class SensorStreamingService : Service() {
         modeSwitchJob?.cancel()
         // 停止控制：先下发 stop（在关闭 socket 前于发送线程出队），再停止推流
         sensorStreamer?.stopStreaming(ControlCommand.stop())
+        // 停流后不再需要保持唤醒
+        stopKeepAwake()
         // We stop the service's foreground status but keep it running in the background.
         // In other words, we call stopForeground() but not stopSelf().
         stopForeground()

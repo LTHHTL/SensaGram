@@ -40,8 +40,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -53,7 +51,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -137,8 +134,9 @@ fun HomeScreenContent(
             onModeSelected = { onUiEvent(HomeScreenEvent.OnModeSelected(it)) }
         )
 
+        // 不再展示 "sending data to xxx" 窗口，仅在未选择传感器时给出警告
         AnimatedVisibility(
-            visible = uiState.isStreaming,
+            visible = uiState.isStreaming && uiState.selectedSensorsCount == 0,
             enter = slideInVertically(
                 initialOffsetY = { it / 2 }
             )
@@ -149,14 +147,7 @@ fun HomeScreenContent(
                     .padding(top = 20.dp),
                 contentAlignment = Alignment.Center
             ) {
-                uiState.streamingInfo?.let {
-                    val count = uiState.selectedSensorsCount
-                    InfoCard(
-                        modifier = Modifier.testTag("InfoCard"),
-                        text = "sending data to\n${it.address}:${it.portNo}",
-                        warningText = if (count == 0) "No Sensor Selected" else null
-                    )
-                }
+                WarningText(text = "No Sensor Selected")
             }
         }
 
@@ -300,7 +291,8 @@ private fun mainModeGuideSteps(mode: MainMode): List<String> = when (mode) {
     MainMode.CRADLE -> listOf(
         "点击下方按钮开始控制，自动进入手动摇篮",
         "点击「录制」开始录制，录制 20 秒后自动完成",
-        "点击「重播」回放，点击「停止重播」回到手动摇篮"
+        "点击「重播」回放，重播过程中仅可点「停止重播」",
+        "停止重播后进入暂停，按「手动摇篮」或「录制」继续"
     )
 }
 
@@ -335,36 +327,6 @@ private fun WarningText(
     }
 }
 
-
-@Composable
-private fun InfoCard(
-    modifier: Modifier = Modifier,
-    text : String,
-    warningText : String? = null
-) {
-    ElevatedCard(
-        modifier = modifier,
-        elevation = CardDefaults.elevatedCardElevation(10.dp)
-    ) {
-
-            warningText?.let {
-                WarningText(
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                    text = it
-                )
-            }
-
-            Text(
-                modifier = Modifier
-                    .padding(top = 5.dp, start = 20.dp, end = 20.dp, bottom = 10.dp)
-                    .align(Alignment.CenterHorizontally),
-                text = text,
-                textAlign = TextAlign.Center
-            )
-
-
-    }
-}
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Preview(showBackground = true, showSystemUi = true, name = "Home screen streaming")
@@ -438,25 +400,6 @@ fun HomeScreenContentPreview(
         )
     }
 
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun InfoCardPreview(){
-    SensaGramTheme {
-        Column (
-            Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.SpaceEvenly,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ){
-            InfoCard(
-                text = "sending data to \n 192.168.1.1:5000",
-                warningText = "No Sensor Selected"
-            )
-
-        }
-
-    }
 }
 
 

@@ -1,9 +1,7 @@
 package com.github.umer0586.sensagram.screentests
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import com.github.umer0586.sensagram.data.streamer.StreamingInfo
 import com.github.umer0586.sensagram.ui.screens.home.HomeScreenContent
@@ -52,12 +50,12 @@ class HomeScreenContentTest {
         }
         composeTestRule.onNodeWithText("开始")
             .assertIsDisplayed() // Start button should be visible
-        composeTestRule.onNodeWithTag("InfoCard").assertIsNotDisplayed()
+        composeTestRule.onNodeWithText(infoCardMessageSendingDataTo).assertDoesNotExist()
     }
 
 
     @Test
-    fun streamingState_displaysInfoCard() {
+    fun streamingState_doesNotShowSendingDataWindow() {
 
         this.uiState = uiState.copy(isStreaming = true)
 
@@ -67,8 +65,9 @@ class HomeScreenContentTest {
                 onUiEvent = {}
             )
         }
-        composeTestRule.onNodeWithTag("InfoCard").assertIsDisplayed() // InfoCard should be visible
-        composeTestRule.onNodeWithText(infoCardMessageSendingDataTo).assertIsDisplayed()
+        // 页面不再展示 "sending data to xxx" 窗口
+        composeTestRule.onNodeWithText(infoCardMessageSendingDataTo).assertDoesNotExist()
+        composeTestRule.onNodeWithText(infoCardWarningNoSensorSelected).assertIsDisplayed()
     }
 
     @Test
@@ -100,7 +99,8 @@ class HomeScreenContentTest {
             )
         }
 
-        composeTestRule.onNodeWithText(infoCardMessageSendingDataTo).assertIsDisplayed()
+        // 页面不再展示 "sending data to xxx" 窗口
+        composeTestRule.onNodeWithText(infoCardMessageSendingDataTo).assertDoesNotExist()
         // 页面不再展示 "X sensors selected" 组件
         composeTestRule.onNodeWithText("2 sensors selected").assertDoesNotExist()
         composeTestRule.onNodeWithText("停止").assertIsDisplayed()

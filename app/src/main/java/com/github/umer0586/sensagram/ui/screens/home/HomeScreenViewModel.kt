@@ -199,13 +199,21 @@ class HomeScreenViewModel(application: Application) : AndroidViewModel(applicati
 
     /**
      * 摇篮动作：先下发报文，再按 App 侧交互流程维护状态栏。
-     * - 录制：进入「录制中」，20s 后自动切换为「录制完成」；
-     * - 重播：「重播中」；停止重播 / 手动摇篮：回到「手动摇篮」。
-     * 报文本身不做互斥，冲突与真实动作由设备端负责。
+     * - 录制：进入「录制中」，20s 后自动切换为「录制完成」，期间限制其他操作；
+     * - 重播：「重播中」，期间仅允许「停止重播」；
+     * - 停止重播：进入「暂停」，提示用户按「手动摇篮」或「录制」继续；
+     * - 手动摇篮：回到「手动摇篮」。
+     * 报文本身不做互斥，冲突与真实动作由设备端负责，这里只约束 App 侧交互。
      */
     private fun handleCradleCommand(command: CradleCommand) {
-        // 录制中忽略再次点击，避免计时被打断、设备重复开始录制
-        if (command == CradleCommand.RECORD && _uiState.value.cradleState == CradleState.RECORDING) return
+        val current = _uiState.value.cradleState
+
+        when {
+            // 录制中：忽略重复录制，且不允许重播 / 手动摇篮 / 停止重播打断录制
+            current == CradleState.RECORDING -> return
+            // 重播中：仅允许「停止重播」
+            current == CradleState.REPLAYING && command != CradleCommand.STOP_REPLAY -> return
+        }
 
         // UI 层已保证 Stream 关闭时按钮不可点击；此处仅防服务未绑定
         if (::sensorStreamingService.isInitialized) {
@@ -227,7 +235,12 @@ class HomeScreenViewModel(application: Application) : AndroidViewModel(applicati
                 recordingTimerJob = null
                 _uiState.update { it.copy(cradleState = CradleState.REPLAYING) }
             }
-            CradleCommand.STOP_REPLAY -> resetCradleState()
+            // 停止重播后进入暂停状态，由用户选择「手动摇篮」或「录制」继续
+            CradleCommand.STOP_REPLAY -> {
+                recordingTimerJob?.cancel()
+                recordingTimerJob = null
+                _uiState.update { it.copy(cradleState = CradleState.PAUSED) }
+            }
         }
     }
 
