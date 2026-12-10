@@ -19,12 +19,22 @@
 
 package com.github.umer0586.sensagram.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,10 +48,13 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -52,7 +65,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.github.umer0586.sensagram.data.model.CradleCommand
@@ -63,9 +75,10 @@ import com.github.umer0586.sensagram.ui.theme.SensaGramTheme
  * 区块 2（摇篮复现）：状态栏 + 动作按钮。
  *
  * - 状态栏展示「手动摇篮 / 录制中 / 录制完成 / 重播中 / 暂停」，初始为手动摇篮；
- * - 「录制」按钮点击后变色并显示「录制中」，20s 后由 ViewModel 切到「录制完成」，
- *   按钮恢复为「录制」；录制中不允许重播 / 手动摇篮；
- * - 「重播 / 停止重播」合并为一个随状态切换的按钮；重播中仅允许按「停止重播」；
+ * - 「录制」按钮为主操作（实心），点击后变色并显示「录制中」，20s 后由 ViewModel
+ *   切到「录制完成」，按钮恢复为「录制」；录制中不允许重播 / 手动摇篮；
+ * - 「手动摇篮」为次级操作（描边）；「重播 / 停止重播」合并为一个随状态切换的按钮；
+ *   重播中仅允许按「停止重播」；
  * - 「停止重播」后进入「暂停」，提示用户按「手动摇篮」或「录制」继续；
  * - 未开始控制（streamOpen = false）时按钮置灰不可点击，并显示提示（仅 UI 层面禁用）。
  */
@@ -89,62 +102,55 @@ fun CradleControlPanel(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .padding(16.dp)
             .testTag("CradleControlPanel"),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         CradleStatusBar(state = cradleState)
 
         if (!streamOpen) {
-            Text(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("CradleHint"),
+            CradleHintBar(
+                modifier = Modifier.testTag("CradleHint"),
                 text = "未开始控制：开始控制后自动进入手动摇篮",
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
         if (paused) {
-            Text(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("CradlePausedHint"),
+            CradleHintBar(
+                modifier = Modifier.testTag("CradlePausedHint"),
                 text = "已暂停：请按「手动摇篮」或「录制」继续",
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.tertiary
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer
             )
         }
 
-        // 第一行：录制（双态） / 手动摇篮
+        // 第一行：录制（主操作，双态） / 手动摇篮（次级操作）
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            FilledTonalButton(
+            Button(
                 modifier = Modifier
                     .weight(1f)
                     .height(52.dp)
                     .testTag("CradleButton_RECORD"),
                 enabled = recordEnabled,
                 shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.filledTonalButtonColors(
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                colors = ButtonDefaults.buttonColors(
                     containerColor = if (recording) MaterialTheme.colorScheme.errorContainer
-                    else MaterialTheme.colorScheme.secondaryContainer,
+                    else MaterialTheme.colorScheme.primary,
                     contentColor = if (recording) MaterialTheme.colorScheme.onErrorContainer
-                    else MaterialTheme.colorScheme.onSecondaryContainer
+                    else MaterialTheme.colorScheme.onPrimary
                 ),
                 onClick = { onCommand(CradleCommand.RECORD) }
             ) {
                 if (recording) {
-                    Box(
-                        modifier = Modifier
-                            .size(9.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.onErrorContainer)
-                    )
+                    RecordingDot()
                 }
                 Text(
                     text = if (recording) "录制中" else "录制",
@@ -153,14 +159,14 @@ fun CradleControlPanel(
                 )
             }
 
-            FilledTonalButton(
+            OutlinedButton(
                 modifier = Modifier
                     .weight(1f)
                     .height(52.dp)
                     .testTag("CradleButton_MANUAL"),
                 enabled = manualEnabled,
                 shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.filledTonalButtonColors(),
+                contentPadding = PaddingValues(horizontal = 12.dp),
                 onClick = { onCommand(CradleCommand.MANUAL) }
             ) {
                 Text(
@@ -203,7 +209,8 @@ fun CradleControlPanel(
 }
 
 /**
- * 摇篮状态栏：左侧图标 + 状态名称，右侧当前状态文字，颜色随状态柔和过渡。
+ * 摇篮状态栏：左侧指示灯 + 状态名称，右侧当前状态文字。
+ * 容器与文字颜色随状态柔和过渡，状态内容带淡入/上滑切换动画。
  */
 @Composable
 private fun CradleStatusBar(state: CradleState, modifier: Modifier = Modifier) {
@@ -227,37 +234,107 @@ private fun CradleStatusBar(state: CradleState, modifier: Modifier = Modifier) {
             .testTag("CradleStatus"),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (state == CradleState.RECORDING) {
-            // 录制中使用实心圆点作为指示灯
-            Box(
-                modifier = Modifier
-                    .size(10.dp)
-                    .clip(CircleShape)
-                    .background(contentColor)
-            )
-        } else {
-            Icon(
-                imageVector = state.icon(),
-                contentDescription = null,
-                tint = contentColor,
-                modifier = Modifier.size(18.dp)
-            )
+        AnimatedContent(
+            targetState = state,
+            modifier = Modifier.fillMaxWidth(),
+            transitionSpec = {
+                (fadeIn(tween(durationMillis = 200)) +
+                    slideInVertically(tween(durationMillis = 200)) { it / 3 })
+                    .togetherWith(fadeOut(tween(durationMillis = 120)))
+            },
+            label = "cradleStatusContent"
+        ) { targetState ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (targetState == CradleState.RECORDING) {
+                    // 录制中使用实心圆点作为指示灯
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(contentColor)
+                    )
+                } else {
+                    Icon(
+                        imageVector = targetState.icon(),
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Text(
+                    text = "摇篮状态",
+                    modifier = Modifier.padding(start = 8.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = contentColor.copy(alpha = 0.75f)
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                Text(
+                    text = targetState.label(),
+                    modifier = Modifier.testTag("CradleStatusText"),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = contentColor
+                )
+            }
         }
-        Text(
-            text = "摇篮状态",
-            modifier = Modifier.padding(start = 8.dp),
-            style = MaterialTheme.typography.labelMedium,
-            color = contentColor.copy(alpha = 0.75f)
+    }
+}
+
+/** 带背景与图标的提示条，用于「未开始控制」「暂停」等状态说明。 */
+@Composable
+private fun CradleHintBar(
+    text: String,
+    containerColor: Color,
+    contentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(containerColor)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Info,
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size(16.dp)
         )
-        Spacer(modifier = Modifier.weight(1f))
         Text(
-            text = state.label(),
-            modifier = Modifier.testTag("CradleStatusText"),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
+            text = text,
+            modifier = Modifier
+                .padding(start = 8.dp)
+                .weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
             color = contentColor
         )
     }
+}
+
+/** 录制中的脉冲指示点：透明度呼吸，强化「正在录制」的感知。 */
+@Composable
+private fun RecordingDot(modifier: Modifier = Modifier) {
+    val alpha by rememberInfiniteTransition(label = "recordingPulse")
+        .animateFloat(
+            initialValue = 1f,
+            targetValue = 0.3f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 700),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "recordingDotAlpha"
+        )
+    Box(
+        modifier = modifier
+            .size(9.dp)
+            .clip(CircleShape)
+            .background(LocalContentColor.current.copy(alpha = alpha))
+    )
 }
 
 internal fun CradleState.label(): String = when (this) {

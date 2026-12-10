@@ -22,8 +22,13 @@ package com.github.umer0586.sensagram.ui.screens.home
 import android.Manifest
 import android.content.res.Configuration
 import android.os.Build
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -196,46 +201,56 @@ fun HomeScreenContent(
  * 区块 2：动态面板。
  * 速度 / 位置 / 推拉：状态徽标 + 可收起的模式说明（默认展开，点击收起）；
  * 摇篮复现：状态栏 + 录制 / 手动摇篮 / 重播切换按钮 + 简短说明，未开始控制时按钮置灰并给出提示。
+ * 切换主模式时用淡入淡出过渡，避免内容瞬间替换。
  */
 @Composable
 private fun ModePanel(
     uiState: HomeScreenUiState,
     onUiEvent: (HomeScreenEvent) -> Unit
 ) {
-    if (uiState.mainMode == MainMode.CRADLE) {
-        // 动作按钮优先展示，说明卡片放在下方，横屏空间紧张时不会把按钮挤出屏幕
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            CradleControlPanel(
-                streamOpen = uiState.isStreaming,
-                cradleState = uiState.cradleState,
-                onCommand = { onUiEvent(HomeScreenEvent.OnCradleCommand(it)) }
-            )
-            ModeGuideCard(
-                modifier = Modifier.padding(horizontal = 24.dp),
-                title = "${uiState.mainMode.label()} · 使用说明",
-                steps = mainModeGuideSteps(uiState.mainMode)
-            )
-        }
-    } else {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            ModeStatusPill(isStreaming = uiState.isStreaming)
-            ModeGuideCard(
-                title = "${uiState.mainMode.label()} · 使用说明",
-                steps = mainModeGuideSteps(uiState.mainMode)
-            )
+    AnimatedContent(
+        targetState = uiState.mainMode,
+        transitionSpec = {
+            fadeIn(tween(durationMillis = 200))
+                .togetherWith(fadeOut(tween(durationMillis = 120)))
+        },
+        label = "modePanelSwitch"
+    ) { mode ->
+        if (mode == MainMode.CRADLE) {
+            // 动作按钮优先展示，说明卡片放在下方，横屏空间紧张时不会把按钮挤出屏幕
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                CradleControlPanel(
+                    streamOpen = uiState.isStreaming,
+                    cradleState = uiState.cradleState,
+                    onCommand = { onUiEvent(HomeScreenEvent.OnCradleCommand(it)) }
+                )
+                ModeGuideCard(
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                    title = "${mode.label()} · 使用说明",
+                    steps = mainModeGuideSteps(mode)
+                )
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                ModeStatusPill(isStreaming = uiState.isStreaming)
+                ModeGuideCard(
+                    title = "${mode.label()} · 使用说明",
+                    steps = mainModeGuideSteps(mode)
+                )
+            }
         }
     }
 }

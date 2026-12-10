@@ -93,10 +93,10 @@ class StreamControllerButtonTest {
             .onNode(hasTestTag("CircularProgressIndicator"))
             .assertIsDisplayed()
 
-        // Verify the size of CircularProgressIndicator is buttonSize - 5.dp
+        // Verify the size of CircularProgressIndicator is buttonSize + 14.dp (外圈进度)
         composeTestRule
             .onNode(hasTestTag("CircularProgressIndicator"))
-            .assertWidthIsEqualTo(buttonSize - 5.dp)
-            .assertHeightIsEqualTo(buttonSize - 5.dp)
+            .assertWidthIsEqualTo(buttonSize + 14.dp)
+            .assertHeightIsEqualTo(buttonSize + 14.dp)
     }
 }

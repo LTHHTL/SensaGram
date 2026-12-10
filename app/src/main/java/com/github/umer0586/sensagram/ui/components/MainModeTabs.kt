@@ -19,17 +19,30 @@
 
 package com.github.umer0586.sensagram.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
 import com.github.umer0586.sensagram.data.model.MainMode
 import com.github.umer0586.sensagram.ui.theme.SensaGramTheme
 
@@ -37,6 +50,8 @@ import com.github.umer0586.sensagram.ui.theme.SensaGramTheme
  * 区块 1：顶层主模式 Tab，4 选 1 互斥单选（策略选择，不是开关）。
  * 未开始控制时可预选并持久化，开始控制后生效；
  * 推流中切换时先下发停止报文，500ms 后再下发新模式的模式报文。
+ *
+ * 视觉：整宽胶囊分段控件，选中项实心主色、白字，切换时颜色柔和过渡。
  */
 @Composable
 fun MainModeTabs(
@@ -46,27 +61,54 @@ fun MainModeTabs(
 ) {
     val modes = MainMode.entries
 
-    TabRow(
-        selectedTabIndex = modes.indexOf(selectedMode).coerceAtLeast(0),
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .testTag("MainModeTabs")
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .padding(4.dp)
+            .testTag("MainModeTabs"),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         modes.forEach { mode ->
-            Tab(
-                modifier = Modifier.testTag("MainModeTab_${mode.name}"),
-                selected = mode == selectedMode,
-                onClick = { onModeSelected(mode) },
-                text = {
-                    Text(
-                        text = mode.label(),
-                        maxLines = 1,
-                        fontSize = 13.sp,
-                        fontWeight = if (mode == selectedMode) FontWeight.SemiBold else FontWeight.Normal,
-                        textAlign = TextAlign.Center
-                    )
-                }
+            val selected = mode == selectedMode
+            val containerColor by animateColorAsState(
+                targetValue = if (selected) MaterialTheme.colorScheme.primary
+                else Color.Transparent,
+                animationSpec = tween(durationMillis = 200),
+                label = "modeTabContainerColor"
             )
+            val contentColor by animateColorAsState(
+                targetValue = if (selected) MaterialTheme.colorScheme.onPrimary
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+                animationSpec = tween(durationMillis = 200),
+                label = "modeTabContentColor"
+            )
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(CircleShape)
+                    .background(containerColor)
+                    .selectable(
+                        selected = selected,
+                        onClick = { onModeSelected(mode) },
+                        role = Role.Tab
+                    )
+                    .padding(vertical = 9.dp)
+                    .testTag("MainModeTab_${mode.name}"),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = mode.label(),
+                    maxLines = 1,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = contentColor,
+                    textAlign = TextAlign.Center
+                )
+            }
         }
     }
 }

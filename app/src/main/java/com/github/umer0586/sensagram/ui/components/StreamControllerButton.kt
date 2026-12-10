@@ -19,6 +19,10 @@
 
 package com.github.umer0586.sensagram.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -34,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -50,13 +55,27 @@ fun StreamControllerButton(
     onStopSubmit: () -> Unit
 ) {
 
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    // 按下时轻微缩放，增强“实体按键”的反馈
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.94f else 1f,
+        animationSpec = tween(durationMillis = 120),
+        label = "streamButtonScale"
+    )
+
     Box(modifier = modifier) {
 
         Button(
             modifier = Modifier
                 .size(buttonSize)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
                 .align(alignment = Alignment.Center),
             shape = CircleShape,
+            interactionSource = interactionSource,
             colors = if (isStreaming) {
                 ButtonDefaults.buttonColors(
                     containerColor = stopButtonBlue,
@@ -86,10 +105,11 @@ fun StreamControllerButton(
         if (isStreaming)
             CircularProgressIndicator(
                 modifier = Modifier
-                    .size(buttonSize - 5.dp)
+                    .size(buttonSize + 14.dp)
                     .align(alignment = Alignment.Center)
                     .testTag("CircularProgressIndicator"),
                 color = onStopButtonBlue,
+                strokeWidth = 3.dp
             )
 
     }

@@ -23,6 +23,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import com.github.umer0586.sensagram.ui.screens.NavScreen
 import com.github.umer0586.sensagram.ui.theme.SensaGramTheme
 
@@ -35,8 +36,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
 
-            // TODO : Add dark theme switch
-            SensaGramTheme( darkTheme = false ) {
+            // 跟随系统深色模式
+            SensaGramTheme(darkTheme = isSystemInDarkTheme()) {
                 NavScreen()
             }
         }
