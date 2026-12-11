@@ -7,8 +7,7 @@ on:
     paths-ignore:
       - '**/README.md'
       - 'fastlane/**'
-      - /.github/workflows/build.yml
-      - /.github/workflows/test.yml
+      - '.github/workflows/test.yml'
   pull_request:
     branches: [ "main" ]
     paths-ignore:
@@ -31,7 +30,30 @@ jobs:
         distribution: 'temurin'
         cache: gradle
 
+    # Robolectric 运行时会从 Maven 下载 android-all jar（体积大），
+    # 缓存到 ~/.m2 后后续构建直接命中，避免网络抖动导致测试类初始化失败
+    - name: Cache Robolectric android-all dependencies
+      uses: actions/cache@v4
+      with:
+        path: ~/.m2/repository/org/robolectric
+        key: robolectric-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+        restore-keys: |
+          robolectric-${{ runner.os }}-
+
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
+
     - name: Test with Gradle
-      run: ./gradlew test
+      run: |
+        # android-all 首次下载可能因网络抖动中断，失败时自动重试最多 3 次；
+        # 已下载的内容会保留在 ~/.m2，重试会继续使用
+        for attempt in 1 2 3; do
+          echo "Run tests (attempt $attempt)"
+          if ./gradlew test; then
+            exit 0
+          fi
+          echo "Test run failed, retrying in 15s..."
+          sleep 15
+        done
+        echo "Tests failed after 3 attempts"
+        exit 1

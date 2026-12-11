@@ -63,6 +63,12 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            // Robolectric 运行时依赖（android-all jar）不走 Gradle 仓库配置，需单独指定下载源；
+            // 使用 Maven Central 官方域名，避免默认地址偶发连接失败导致测试类初始化失败
+            all {
+                it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+                it.systemProperty("robolectric.dependency.repo.id", "mavenCentral")
+            }
         }
     }
 }
