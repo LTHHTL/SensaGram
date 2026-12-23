@@ -135,6 +135,7 @@ class SettingsScreenContentTest {
             .assertIsDisplayed()
 
         composeTestRule.onNodeWithText("取消").performClick()
+        composeTestRule.mainClock.advanceTimeBy(1_000)
 
         composeTestRule.onNodeWithTag("SamplingRateDetail")
             .assertIsNotDisplayed()
