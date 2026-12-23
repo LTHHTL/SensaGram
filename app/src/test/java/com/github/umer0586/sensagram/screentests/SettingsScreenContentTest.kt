@@ -128,7 +128,7 @@ class SettingsScreenContentTest {
 
         composeTestRule.onNodeWithTag("SamplingRate")
             .onChildren()
-            .filter(hasContentDescription("编辑"))
+            .filter(hasContentDescription("编辑") and hasClickAction())
             .onFirst()
             .performClick()
 
