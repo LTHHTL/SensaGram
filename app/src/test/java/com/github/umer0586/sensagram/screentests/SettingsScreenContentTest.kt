@@ -1,6 +1,7 @@
 package com.github.umer0586.sensagram.screentests
 
 
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
@@ -135,10 +136,7 @@ class SettingsScreenContentTest {
             .assertIsDisplayed()
 
         composeTestRule.onNodeWithText("取消").performClick()
-        composeTestRule.mainClock.advanceTimeBy(1_000)
-
-        composeTestRule.onNodeWithTag("SamplingRateDetail")
-            .assertIsNotDisplayed()
+        composeTestRule.onNodeWithTag("TextField").assertDoesNotExist()
 
     }
 
