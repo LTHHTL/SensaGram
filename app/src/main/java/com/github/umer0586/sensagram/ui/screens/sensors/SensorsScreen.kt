@@ -30,6 +30,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -87,7 +89,7 @@ private fun SensorScreenContent(
     var showBottomSheet by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     // Reference to sensor that was tapped by user
-    var tappedSensor by remember { mutableStateOf(Any()) }
+    var tappedSensor by remember { mutableStateOf<DeviceSensor?>(null) }
     var showPermissionAlert by remember { mutableStateOf(false) }
 
 
@@ -141,8 +143,8 @@ private fun SensorScreenContent(
     if (showPermissionAlert) {
         val context = LocalContext.current
         AlertDialog(
-            title = {Text("Permission Required")},
-            text = {Text("Please grant location permission to enable GPS streaming")},
+            title = { Text("需要位置权限") },
+            text = { Text("请授予位置权限，以启用 GPS 数据推送。") },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -152,7 +154,12 @@ private fun SensorScreenContent(
                             }
                         context.startActivity(intent)
                     }
-                ) { Text("Open Settings")}
+                ) { Text("打开系统设置") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPermissionAlert = false }) {
+                    Text("取消")
+                }
             },
             onDismissRequest = {
                 showPermissionAlert = false
@@ -168,11 +175,39 @@ private fun SensorScreenContent(
                 showBottomSheet = false
             }
         ) {
-            val sensor = tappedSensor as DeviceSensor
-
-            LazyColumn(modifier = Modifier.padding(20.dp)) {
-                items(items = sensor.detail().toList()) {
-                    Text("${it.first} : ${it.second}")
+            tappedSensor?.let { sensor ->
+                LazyColumn(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    item {
+                        Text(
+                            text = "传感器详情",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = sensor.name,
+                            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    items(items = sensor.detail().toList()) { detail ->
+                        ListItem(
+                            headlineContent = {
+                                Text(
+                                    text = detail.first,
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                            },
+                            supportingContent = {
+                                Text(
+                                    text = detail.second.toString(),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -183,19 +218,18 @@ private fun SensorScreenContent(
 
 
 private fun DeviceSensor.detail() = mapOf(
-    "Name" to name,
-    "Maximum Range" to maximumRange,
-    "Reporting Mode" to when (reportingMode) {
-        0 -> "Continuous"
-        1 -> "On Change"
-        3 -> "Special Trigger"
-        else -> "Unknown"
+    "最大量程" to maximumRange,
+    "上报模式" to when (reportingMode) {
+        0 -> "连续"
+        1 -> "变化时触发"
+        3 -> "特殊触发"
+        else -> "未知"
     },
-    "Maximum Delay" to "${maxDelay}µs",
-    "Minimum Delay" to "${minDelay}µs",
-    "Vendor" to vendor,
-    "Power" to "${power}mA",
-    "Wake Up Sensor" to isWakeUpSensor
+    "最大延迟" to "${maxDelay} 微秒",
+    "最小延迟" to "${minDelay} 微秒",
+    "厂商" to vendor,
+    "功耗" to "${power} 毫安",
+    "唤醒传感器" to if (isWakeUpSensor) "是" else "否"
 )
 
 @OptIn(ExperimentalPermissionsApi::class)

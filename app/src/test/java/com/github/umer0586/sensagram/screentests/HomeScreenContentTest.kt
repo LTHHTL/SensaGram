@@ -32,7 +32,7 @@ class HomeScreenContentTest {
 
     private val infoCardMessageSendingDataTo
         get() = "sending data to\n${streamingInfo.address}:${streamingInfo.portNo}"
-    private val infoCardWarningNoSensorSelected = "No Sensor Selected"
+    private val infoCardWarningNoSensorSelected = "尚未选择传感器，当前不会发送传感器数据"
 
 
     @get:Rule
@@ -48,7 +48,7 @@ class HomeScreenContentTest {
                 onUiEvent = {}
             )
         }
-        composeTestRule.onNodeWithText("开始")
+        composeTestRule.onNodeWithText("开始推送")
             .assertIsDisplayed() // Start button should be visible
         composeTestRule.onNodeWithText(infoCardMessageSendingDataTo).assertDoesNotExist()
     }

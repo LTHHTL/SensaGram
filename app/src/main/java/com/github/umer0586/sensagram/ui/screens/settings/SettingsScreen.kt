@@ -21,6 +21,7 @@ package com.github.umer0586.sensagram.ui.screens.settings
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -35,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
@@ -69,22 +71,35 @@ fun SettingsScreenContent(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(start = 10.dp, end = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
 
-       var ipAddressEditMode by remember { mutableStateOf(false) }
+        Text(
+            text = "网络与数据",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(
+            text = "配置接收设备地址和传感器数据的发送方式",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
 
+        var ipAddressEditMode by remember { mutableStateOf(false) }
 
         EditTextPreference(
             modifier = Modifier.testTag("RemoteAddress"),
-            title = "Remote Address",
-            label = "Remote Address",
+            title = "接收设备地址",
+            label = "IPv4 地址",
             summary = uiState.savedIpAddress,
             value = uiState.ipAddress,
             onValueChange = {
                 onUIEvent(SettingScreenEvent.OnIpAddressChange(it))
             },
             isError = !uiState.isIpAddressValid,
+            errorText = "请输入有效的 IPv4 地址",
             editMode = ipAddressEditMode,
             onEditPressed = { ipAddressEditMode = true },
             onCancelledPressed = { ipAddressEditMode = false },
@@ -102,8 +117,8 @@ fun SettingsScreenContent(
 
         EditTextPreference(
             modifier = Modifier.testTag("PortNo"),
-            title = "Remote Port No",
-            label = "Remote Port No",
+            title = "UDP 目标端口",
+            label = "端口号",
             summary = uiState.savedPortNo.toString(),
             value = uiState.portNo.toString(),
             onValueChange = {
@@ -114,6 +129,7 @@ fun SettingsScreenContent(
                 }
             },
             isError = !uiState.isPortNoValid,
+            errorText = "端口号超出有效范围",
             editMode = portNoEditMode,
             onEditPressed = { portNoEditMode = true },
             onCancelledPressed = { portNoEditMode = false },
@@ -135,15 +151,15 @@ fun SettingsScreenContent(
         AnimatedVisibility(visible = samplingRateEditMode) {
             SamplingRateDetailText(
                 modifier = Modifier
-                    .padding(20.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
                     .testTag("SamplingRateDetail")
             )
         }
         EditTextPreference(
             modifier = Modifier.testTag("SamplingRate"),
-            title = "Sampling Rate (Microseconds)",
-            label = "Sampling Rate",
-            summary = uiState.savedSamplingRate.toString(),
+            title = "传感器采样间隔",
+            label = "间隔（微秒）",
+            summary = "${uiState.savedSamplingRate} 微秒",
             value = uiState.samplingRate.toString(),
             onValueChange = {
                 try {
@@ -153,6 +169,7 @@ fun SettingsScreenContent(
                 }
             },
             isError = !uiState.isSamplingRateValid,
+            errorText = "采样间隔需在 0 至 200000 微秒之间",
             editMode = samplingRateEditMode,
             onEditPressed = { samplingRateEditMode = true },
             onCancelledPressed = { samplingRateEditMode = false },
@@ -167,8 +184,12 @@ fun SettingsScreenContent(
         )
 
         SwitchPreference(
-            title = "Stream On Boot",
-            subtitle = if(uiState.streamOnBoot) "Target Address : ${uiState.savedIpAddress}:${uiState.savedPortNo}" else null,
+            title = "开机后自动推送",
+            subtitle = if (uiState.streamOnBoot) {
+                "目标设备：${uiState.savedIpAddress}:${uiState.savedPortNo}"
+            } else {
+                "开启后，设备启动时自动开始传感器数据推送"
+            },
             checked = uiState.streamOnBoot,
             onCheckedChange = {
                 onUIEvent(SettingScreenEvent.OnStreamOnBootChange(it))
@@ -185,14 +206,14 @@ fun SettingsScreenContent(
 @Composable
 private fun SamplingRateDetailText(modifier: Modifier = Modifier) {
     val detail = buildAnnotatedString {
-        append("The data delay (or sampling rate) controls the interval at which sensor events are sent to application. The delay that you specify is only a suggested delay. The Android system and other applications can alter this delay.\n\n")
-        append("Normal Rate : ")
+        append("采样间隔决定传感器数据发送的频率。此数值仅为建议值，Android 系统和其他应用可能会影响实际采样间隔。\n\n")
+        append("常规间隔：")
         withStyle(style = SpanStyle(color = MaterialTheme.colorScheme.primary)) {
-            append("200000μs\n")
+            append("200000 微秒\n")
         }
-        append("Fastest : ")
+        append("最快间隔：")
         withStyle(style = SpanStyle(color = MaterialTheme.colorScheme.primary)) {
-            append("0μs")
+            append("0 微秒")
         }
 
     }
