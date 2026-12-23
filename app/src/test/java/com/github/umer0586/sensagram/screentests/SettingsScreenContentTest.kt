@@ -36,10 +36,10 @@ class SettingsScreenContentTest {
             )
         }
 
-        composeTestRule.onNodeWithText("Remote Address").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Remote Port No").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Sampling Rate (Microseconds)").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Stream On Boot").assertIsDisplayed()
+        composeTestRule.onNodeWithText("接收设备地址").assertIsDisplayed()
+        composeTestRule.onNodeWithText("UDP 目标端口").assertIsDisplayed()
+        composeTestRule.onNodeWithText("传感器采样间隔").assertIsDisplayed()
+        composeTestRule.onNodeWithText("开机后自动推送").assertIsDisplayed()
     }
 
     @Test
@@ -68,7 +68,7 @@ class SettingsScreenContentTest {
         // check if saved ipAddress is displayed
         composeTestRule.onNodeWithText("192.168.1.1").assertIsDisplayed()
         composeTestRule.onNodeWithText("8085").assertIsDisplayed()
-        composeTestRule.onNodeWithText("100000").assertIsDisplayed()
+        composeTestRule.onNodeWithText("100000 微秒").assertIsDisplayed()
 
 
     }
@@ -92,8 +92,7 @@ class SettingsScreenContentTest {
             )
 
         }
-        // Assert that the "Target Address: ..." text is displayed
-        composeTestRule.onNodeWithText("Target Address : 192.168.1.10:8080").assertIsDisplayed()
+        composeTestRule.onNodeWithText("目标设备：192.168.1.10:8080").assertIsDisplayed()
     }
 
     @Test
@@ -114,8 +113,7 @@ class SettingsScreenContentTest {
             )
 
         }
-        // Assert that the "Target Address: ..." text is displayed
-        composeTestRule.onNodeWithText("Target Address : 192.168.1.10:8080").assertIsNotDisplayed()
+        composeTestRule.onNodeWithText("目标设备：192.168.1.10:8080").assertIsNotDisplayed()
     }
 
     @Test
@@ -130,7 +128,7 @@ class SettingsScreenContentTest {
 
         composeTestRule.onNodeWithTag("SamplingRate")
             .onChildren()
-            .filter(hasContentDescription("EditIcon"))
+            .filter(hasContentDescription("编辑"))
             .onFirst()
             .performClick()
 
@@ -139,7 +137,7 @@ class SettingsScreenContentTest {
 
         composeTestRule.onNodeWithTag("SamplingRate")
             .onChildren()
-            .filter(hasText("cancel") and hasClickAction())
+            .filter(hasText("取消") and hasClickAction())
             .onFirst()
             .performClick()
 

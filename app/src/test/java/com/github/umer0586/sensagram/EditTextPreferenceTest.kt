@@ -60,8 +60,8 @@ class EditTextPreferenceTest {
         }
 
         composeTestRule.onNodeWithTag("TextField").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Save").assertIsDisplayed()
-        composeTestRule.onNodeWithText("cancel").assertIsDisplayed()
+        composeTestRule.onNodeWithText("保存").assertIsDisplayed()
+        composeTestRule.onNodeWithText("取消").assertIsDisplayed()
     }
 
 
@@ -101,7 +101,7 @@ class EditTextPreferenceTest {
             )
 
         }
-        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.onNodeWithText("保存").performClick()
 
         assert(savedValue == "Initial Value")
     }
@@ -122,7 +122,7 @@ class EditTextPreferenceTest {
             )
 
         }
-        composeTestRule.onNodeWithText("cancel").performClick()
+        composeTestRule.onNodeWithText("取消").performClick()
 
         assert(onCancelledPressedCalled)
     }
@@ -142,7 +142,7 @@ class EditTextPreferenceTest {
             )
 
         }
-        composeTestRule.onNodeWithContentDescription("EditIcon").performClick()
+        composeTestRule.onNodeWithContentDescription("编辑").performClick()
         assert(onEditPressedCalled)
 
     }
@@ -183,7 +183,7 @@ class EditTextPreferenceTest {
 
         }
 
-        composeTestRule.onNodeWithText("Save")
+        composeTestRule.onNodeWithText("保存")
             .assertIsNotEnabled() // Assert that the Save button is not enabled
 
     }

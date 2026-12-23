@@ -85,7 +85,7 @@ fun AppInfo(
         Text(
             fontSize = MaterialTheme.typography.bodyMedium.fontSize,
             text = buildAnnotatedString {
-                append("Developed By : ")
+                append("开发者：")
                 withStyle(style = SpanStyle(color = MaterialTheme.colorScheme.primary)) {
                     append(developer)
                 }
@@ -98,7 +98,7 @@ fun AppInfo(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 fontSize = MaterialTheme.typography.bodyMedium.fontSize,
-                text = "Feedback: "
+                text = "反馈邮箱："
             )
             Text(
                 modifier = Modifier.clickable {onEmailClick?.invoke(developerEmail)},
@@ -118,7 +118,7 @@ fun AppInfo(
             )
             Text(
                 fontSize = MaterialTheme.typography.bodyMedium.fontSize,
-                text = "Source Code"
+                text = "源代码"
             )
         }
         Text(
@@ -136,7 +136,7 @@ fun AppInfo(
                 .clip(RoundedCornerShape(10.dp))
                 .background(color = MaterialTheme.colorScheme.secondary)
                 .padding(5.dp),
-            text = "License : $license",
+            text = "开源许可：$license",
             color = MaterialTheme.colorScheme.onSecondary,
             fontSize = MaterialTheme.typography.bodyMedium.fontSize,
             fontWeight = FontWeight.Bold

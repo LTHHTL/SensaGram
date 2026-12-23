@@ -24,11 +24,18 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -84,7 +91,11 @@ fun StreamControllerButton(
             } else {
                 ButtonDefaults.buttonColors()
             },
-            elevation = ButtonDefaults.buttonElevation(defaultElevation = 8.dp),
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+            elevation = ButtonDefaults.buttonElevation(
+                defaultElevation = 10.dp,
+                pressedElevation = 3.dp
+            ),
             onClick = {
 
                 if (!isStreaming)
@@ -94,12 +105,20 @@ fun StreamControllerButton(
             }
 
         ) {
-
-            Text(
-                text = if (isStreaming) "停止" else "开始",
-                style = MaterialTheme.typography.titleMedium
-            )
-
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Icon(
+                    imageVector = if (isStreaming) Icons.Filled.Stop else Icons.Filled.PlayArrow,
+                    contentDescription = null,
+                    modifier = Modifier.size(25.dp)
+                )
+                Text(
+                    text = if (isStreaming) "停止" else "开始推送",
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
         }
 
         if (isStreaming)

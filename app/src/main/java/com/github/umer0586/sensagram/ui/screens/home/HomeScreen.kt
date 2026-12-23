@@ -58,7 +58,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.umer0586.sensagram.data.model.MainMode
 import com.github.umer0586.sensagram.data.streamer.StreamingInfo
@@ -139,7 +138,7 @@ fun HomeScreenContent(
             onModeSelected = { onUiEvent(HomeScreenEvent.OnModeSelected(it)) }
         )
 
-        // 不再展示 "sending data to xxx" 窗口，仅在未选择传感器时给出警告
+        // 未选择传感器时提示用户检查数据源。
         AnimatedVisibility(
             visible = uiState.isStreaming && uiState.selectedSensorsCount == 0,
             enter = slideInVertically(
@@ -152,7 +151,7 @@ fun HomeScreenContent(
                     .padding(top = 20.dp),
                 contentAlignment = Alignment.Center
             ) {
-                WarningText(text = "No Sensor Selected")
+                WarningText(text = "尚未选择传感器，当前不会发送传感器数据")
             }
         }
 
@@ -318,26 +317,23 @@ private fun WarningText(
 ){
     Row(
         modifier = modifier
-            .padding(5.dp)
+            .padding(horizontal = 16.dp, vertical = 4.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(color = MaterialTheme.colorScheme.errorContainer)
-        ,
-        horizontalArrangement = Arrangement.SpaceEvenly,
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        val contentPadding = 7.dp
         Icon(
-            modifier = Modifier
-                .padding(contentPadding)
-                .size(20.dp),
+            modifier = Modifier.size(18.dp),
             imageVector = Icons.Filled.Warning,
-            contentDescription = "Warning",
-
+            contentDescription = "警告",
+            tint = MaterialTheme.colorScheme.onErrorContainer
             )
         Text(
-            modifier = Modifier.padding(contentPadding),
             text = text,
             color = MaterialTheme.colorScheme.onErrorContainer,
-            fontSize = 13.sp
+            style = MaterialTheme.typography.bodyMedium
         )
     }
 }
