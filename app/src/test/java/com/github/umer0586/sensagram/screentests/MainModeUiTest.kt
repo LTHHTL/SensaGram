@@ -47,9 +47,12 @@ class MainModeUiTest {
         composeTestRule.onNodeWithText("通过手机俯仰角调节运动速度").assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("ModeGuideHeader").performClick()
+        composeTestRule.mainClock.advanceTimeBy(300)
         composeTestRule.onNodeWithTag("ModeGuideSteps").assertIsDisplayed()
         composeTestRule.onNodeWithText("选择一个合适的手机握持姿势作为起始点").assertIsDisplayed()
-        composeTestRule.onNodeWithText("点击下方按钮开启功能").assertIsDisplayed()
+        composeTestRule.onNodeWithText("点击下方按钮开启功能")
+            .performScrollTo()
+            .assertIsDisplayed()
         composeTestRule.onNodeWithText("改变手机俯仰角控制座椅运动速度，偏角越大速度越快")
             .performScrollTo()
             .assertIsDisplayed()
@@ -272,7 +275,10 @@ class MainModeUiTest {
         composeTestRule.onNodeWithTag("ModeGuide").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithText("摇篮复现 · 使用说明").assertIsDisplayed()
         composeTestRule.onNodeWithTag("ModeGuideHeader").performClick()
-        composeTestRule.onNodeWithText("点击下方按钮开始控制，自动进入手动摇篮").assertIsDisplayed()
+        composeTestRule.mainClock.advanceTimeBy(300)
+        composeTestRule.onNodeWithText("点击下方按钮开始控制，自动进入手动摇篮")
+            .performScrollTo()
+            .assertIsDisplayed()
         composeTestRule.onNodeWithTag("CradleControlPanel").assertExists()
     }
 
