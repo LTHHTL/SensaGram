@@ -67,9 +67,10 @@ import androidx.compose.ui.unit.dp
 fun ModeGuideCard(
     title: String,
     steps: List<String>,
+    initiallyExpanded: Boolean = true,
     modifier: Modifier = Modifier
 ) {
-    var expanded by rememberSaveable(title) { mutableStateOf(true) }
+    var expanded by rememberSaveable(title) { mutableStateOf(initiallyExpanded) }
     val arrowRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
         animationSpec = tween(durationMillis = 200),

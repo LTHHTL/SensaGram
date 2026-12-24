@@ -6,6 +6,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 private val lightScheme = lightColorScheme(
@@ -47,46 +48,46 @@ private val lightScheme = lightColorScheme(
 )
 
 private val darkScheme = darkColorScheme(
-    primary = primaryDark,
-    onPrimary = onPrimaryDark,
-    primaryContainer = primaryContainerDark,
-    onPrimaryContainer = onPrimaryContainerDark,
-    secondary = secondaryDark,
-    onSecondary = onSecondaryDark,
-    secondaryContainer = secondaryContainerDark,
-    onSecondaryContainer = onSecondaryContainerDark,
-    tertiary = tertiaryDark,
-    onTertiary = onTertiaryDark,
-    tertiaryContainer = tertiaryContainerDark,
-    onTertiaryContainer = onTertiaryContainerDark,
+    primary = Color(0xFF76A7FF),
+    onPrimary = Color(0xFF06214A),
+    primaryContainer = Color(0xFF1D3D70),
+    onPrimaryContainer = Color(0xFFD8E5FF),
+    secondary = Color(0xFFB5C7E4),
+    onSecondary = Color(0xFF243247),
+    secondaryContainer = Color(0xFF35465F),
+    onSecondaryContainer = Color(0xFFD7E3F8),
+    tertiary = Color(0xFFFFC66D),
+    onTertiary = Color(0xFF3F2800),
+    tertiaryContainer = Color(0xFF5A410F),
+    onTertiaryContainer = Color(0xFFFFE1A8),
     error = errorDark,
     onError = onErrorDark,
     errorContainer = errorContainerDark,
     onErrorContainer = onErrorContainerDark,
-    background = backgroundDark,
-    onBackground = onBackgroundDark,
-    surface = surfaceDark,
-    onSurface = onSurfaceDark,
-    surfaceVariant = surfaceVariantDark,
-    onSurfaceVariant = onSurfaceVariantDark,
-    outline = outlineDark,
-    outlineVariant = outlineVariantDark,
-    scrim = scrimDark,
-    inverseSurface = inverseSurfaceDark,
-    inverseOnSurface = inverseOnSurfaceDark,
-    inversePrimary = inversePrimaryDark,
-    surfaceDim = surfaceDimDark,
-    surfaceBright = surfaceBrightDark,
-    surfaceContainerLowest = surfaceContainerLowestDark,
-    surfaceContainerLow = surfaceContainerLowDark,
-    surfaceContainer = surfaceContainerDark,
-    surfaceContainerHigh = surfaceContainerHighDark,
-    surfaceContainerHighest = surfaceContainerHighestDark,
+    background = Color(0xFF101725),
+    onBackground = Color(0xFFE9EEF8),
+    surface = Color(0xFF101725),
+    onSurface = Color(0xFFE9EEF8),
+    surfaceVariant = Color(0xFF293548),
+    onSurfaceVariant = Color(0xFFB2BED1),
+    outline = Color(0xFF8492A8),
+    outlineVariant = Color(0xFF3A485D),
+    scrim = Color(0xFF000000),
+    inverseSurface = Color(0xFFE9EEF8),
+    inverseOnSurface = Color(0xFF1B2432),
+    inversePrimary = Color(0xFF315D9D),
+    surfaceDim = Color(0xFF101725),
+    surfaceBright = Color(0xFF343F50),
+    surfaceContainerLowest = Color(0xFF0B111B),
+    surfaceContainerLow = Color(0xFF182232),
+    surfaceContainer = Color(0xFF1C2839),
+    surfaceContainerHigh = Color(0xFF253246),
+    surfaceContainerHighest = Color(0xFF2D3B51),
 )
 
 @Composable
 fun SensaGramTheme(
-    darkTheme: Boolean = false, // TODO: Add dark theme switch
+    darkTheme: Boolean = true,
     // Dynamic color is available on Android 12+
     dynamicColor: Boolean = false, // TODO : enable this later
     content: @Composable() () -> Unit

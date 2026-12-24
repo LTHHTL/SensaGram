@@ -30,6 +30,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +42,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
@@ -53,7 +60,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.border
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
@@ -113,6 +123,7 @@ fun HomeScreenContent(
         StreamControllerButton(
             modifier = buttonModifier,
             isStreaming = uiState.isStreaming,
+            wide = !landscapeMode,
             onStartSubmit = {
 
                 // Android 13 introduced a runtime permission for posting notifications,
@@ -130,7 +141,27 @@ fun HomeScreenContent(
         )
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        MaterialTheme.colorScheme.surface,
+                        MaterialTheme.colorScheme.background,
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                    )
+                )
+            )
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                        Color.Transparent
+                    )
+                )
+            )
+    ) {
 
         // 区块 1：顶层主模式 Tab（4 选 1，互斥）
         MainModeTabs(
@@ -185,7 +216,7 @@ fun HomeScreenContent(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 30.dp),
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
                 contentAlignment = Alignment.Center
             ) {
                 streamButton(Modifier)
@@ -198,7 +229,7 @@ fun HomeScreenContent(
 
 /**
  * 区块 2：动态面板。
- * 速度 / 位置 / 推拉：状态徽标 + 可收起的模式说明（默认展开，点击收起）；
+ * 速度 / 位置 / 推拉：模式摘要 + 默认收起的使用说明；
  * 摇篮复现：状态栏 + 录制 / 手动摇篮 / 重播切换按钮 + 简短说明，未开始控制时按钮置灰并给出提示。
  * 切换主模式时用淡入淡出过渡，避免内容瞬间替换。
  */
@@ -232,26 +263,102 @@ private fun ModePanel(
                 ModeGuideCard(
                     modifier = Modifier.padding(horizontal = 24.dp),
                     title = "${mode.label()} · 使用说明",
-                    steps = mainModeGuideSteps(mode)
+                    steps = mainModeGuideSteps(mode),
+                    initiallyExpanded = false
                 )
             }
         } else {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
+                    .padding(horizontal = 20.dp)
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                ModeStatusPill(isStreaming = uiState.isStreaming)
+                ModeHeroCard(
+                    mode = mode,
+                    isStreaming = uiState.isStreaming
+                )
                 ModeGuideCard(
                     title = "${mode.label()} · 使用说明",
-                    steps = mainModeGuideSteps(mode)
+                    steps = mainModeGuideSteps(mode),
+                    initiallyExpanded = false
                 )
             }
         }
     }
+}
+
+@Composable
+private fun ModeHeroCard(
+    mode: MainMode,
+    isStreaming: Boolean
+) {
+    ElevatedCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(
+                BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+                RoundedCornerShape(26.dp)
+            ),
+        shape = RoundedCornerShape(26.dp),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 0.dp),
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 22.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(58.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = mode.heroIcon(),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = mode.label(),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = mode.summary(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                ModeStatusPill(isStreaming = isStreaming)
+            }
+        }
+    }
+}
+
+private fun MainMode.heroIcon() = when (this) {
+    MainMode.SPEED -> Icons.Filled.Speed
+    MainMode.POSITION -> Icons.Filled.LocationOn
+    MainMode.PUSH_PULL -> Icons.Filled.SwapHoriz
+    MainMode.CRADLE -> Icons.Filled.Replay
+}
+
+private fun MainMode.summary(): String = when (this) {
+    MainMode.SPEED -> "通过手机俯仰角调节运动速度"
+    MainMode.POSITION -> "通过手机俯仰角调节运动位置"
+    MainMode.PUSH_PULL -> "通过手机前后动作控制推拉"
+    MainMode.CRADLE -> "录制、手动控制或重播摇篮动作"
 }
 
 @Composable
@@ -317,10 +424,10 @@ private fun WarningText(
 ){
     Row(
         modifier = modifier
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(color = MaterialTheme.colorScheme.errorContainer)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+            .padding(horizontal = 20.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(color = MaterialTheme.colorScheme.tertiaryContainer)
+            .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -328,11 +435,11 @@ private fun WarningText(
             modifier = Modifier.size(18.dp),
             imageVector = Icons.Filled.Warning,
             contentDescription = "警告",
-            tint = MaterialTheme.colorScheme.onErrorContainer
+            tint = MaterialTheme.colorScheme.onTertiaryContainer
             )
         Text(
             text = text,
-            color = MaterialTheme.colorScheme.onErrorContainer,
+            color = MaterialTheme.colorScheme.onTertiaryContainer,
             style = MaterialTheme.typography.bodyMedium
         )
     }
