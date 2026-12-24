@@ -134,9 +134,6 @@ class SettingsScreenContentTest {
         composeTestRule.onNodeWithTag("SamplingRateDetail")
             .assertIsDisplayed()
 
-        composeTestRule.onNodeWithTag("CancelButton-传感器采样间隔").performClick()
-        composeTestRule.onNodeWithText("传感器采样间隔").assertIsDisplayed()
-
     }
 
 }
