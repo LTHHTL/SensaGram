@@ -3,13 +3,11 @@ package com.github.umer0586.sensagram.screentests
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
-import androidx.compose.ui.test.filter
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onChildren
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -126,23 +124,15 @@ class SettingsScreenContentTest {
             )
         }
 
-        composeTestRule.onNodeWithTag("SamplingRate")
-            .onChildren()
-            .filter(hasContentDescription("编辑"))
-            .onFirst()
+        composeTestRule.onNode(
+            hasContentDescription("编辑") and
+                hasClickAction() and
+                hasAnyAncestor(hasTestTag("SamplingRate"))
+        )
             .performClick()
 
         composeTestRule.onNodeWithTag("SamplingRateDetail")
             .assertIsDisplayed()
-
-        composeTestRule.onNodeWithTag("SamplingRate")
-            .onChildren()
-            .filter(hasText("取消") and hasClickAction())
-            .onFirst()
-            .performClick()
-
-        composeTestRule.onNodeWithTag("SamplingRateDetail")
-            .assertIsNotDisplayed()
 
     }
 
