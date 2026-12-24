@@ -142,9 +142,9 @@ fun CradleControlPanel(
                 shape = RoundedCornerShape(14.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (recording) MaterialTheme.colorScheme.errorContainer
+                    containerColor = if (recording) MaterialTheme.colorScheme.primaryContainer
                     else MaterialTheme.colorScheme.primary,
-                    contentColor = if (recording) MaterialTheme.colorScheme.onErrorContainer
+                    contentColor = if (recording) MaterialTheme.colorScheme.onPrimaryContainer
                     else MaterialTheme.colorScheme.onPrimary
                 ),
                 onClick = { onCommand(CradleCommand.RECORD) }
@@ -185,9 +185,9 @@ fun CradleControlPanel(
             enabled = replayToggleEnabled,
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.filledTonalButtonColors(
-                containerColor = if (replaying) MaterialTheme.colorScheme.errorContainer
+                containerColor = if (replaying) MaterialTheme.colorScheme.primaryContainer
                 else MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = if (replaying) MaterialTheme.colorScheme.onErrorContainer
+                contentColor = if (replaying) MaterialTheme.colorScheme.onPrimaryContainer
                 else MaterialTheme.colorScheme.onSecondaryContainer
             ),
             onClick = {
@@ -356,7 +356,7 @@ private fun CradleState.icon(): ImageVector = when (this) {
 @Composable
 private fun CradleState.containerColor(): Color = when (this) {
     CradleState.MANUAL -> MaterialTheme.colorScheme.surfaceContainerHighest
-    CradleState.RECORDING -> MaterialTheme.colorScheme.errorContainer
+    CradleState.RECORDING -> MaterialTheme.colorScheme.primaryContainer
     CradleState.RECORDED -> MaterialTheme.colorScheme.secondaryContainer
     CradleState.REPLAYING -> MaterialTheme.colorScheme.primaryContainer
     CradleState.PAUSED -> MaterialTheme.colorScheme.tertiaryContainer
@@ -365,7 +365,7 @@ private fun CradleState.containerColor(): Color = when (this) {
 @Composable
 private fun CradleState.contentColor(): Color = when (this) {
     CradleState.MANUAL -> MaterialTheme.colorScheme.onSurfaceVariant
-    CradleState.RECORDING -> MaterialTheme.colorScheme.onErrorContainer
+    CradleState.RECORDING -> MaterialTheme.colorScheme.onPrimaryContainer
     CradleState.RECORDED -> MaterialTheme.colorScheme.onSecondaryContainer
     CradleState.REPLAYING -> MaterialTheme.colorScheme.onPrimaryContainer
     CradleState.PAUSED -> MaterialTheme.colorScheme.onTertiaryContainer

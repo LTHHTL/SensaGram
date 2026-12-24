@@ -22,20 +22,32 @@ package com.github.umer0586.sensagram.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -51,7 +63,7 @@ import com.github.umer0586.sensagram.ui.theme.SensaGramTheme
  * 未开始控制时可预选并持久化，开始控制后生效；
  * 推流中切换时先下发停止报文，500ms 后再下发新模式的模式报文。
  *
- * 视觉：整宽胶囊分段控件，选中项实心主色、白字，切换时颜色柔和过渡。
+ * 视觉：带图标的横向模式选择卡，选中态使用主色浅底与描边。
  */
 @Composable
 fun MainModeTabs(
@@ -64,23 +76,25 @@ fun MainModeTabs(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .clip(CircleShape)
+            .padding(horizontal = 20.dp, vertical = 10.dp)
+            .clip(RoundedCornerShape(24.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .padding(4.dp)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))
+            .horizontalScroll(rememberScrollState())
+            .padding(5.dp)
             .testTag("MainModeTabs"),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         modes.forEach { mode ->
             val selected = mode == selectedMode
             val containerColor by animateColorAsState(
-                targetValue = if (selected) MaterialTheme.colorScheme.primary
+                targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer
                 else Color.Transparent,
                 animationSpec = tween(durationMillis = 200),
                 label = "modeTabContainerColor"
             )
             val contentColor by animateColorAsState(
-                targetValue = if (selected) MaterialTheme.colorScheme.onPrimary
+                targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
                 else MaterialTheme.colorScheme.onSurfaceVariant,
                 animationSpec = tween(durationMillis = 200),
                 label = "modeTabContentColor"
@@ -88,29 +102,61 @@ fun MainModeTabs(
 
             Box(
                 modifier = Modifier
-                    .weight(1f)
-                    .clip(CircleShape)
+                    .widthIn(min = 76.dp)
+                    .height(64.dp)
+                    .clip(RoundedCornerShape(19.dp))
                     .background(containerColor)
+                    .border(
+                        width = if (selected) 1.dp else 0.dp,
+                        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+                        else Color.Transparent,
+                        shape = RoundedCornerShape(19.dp)
+                    )
                     .selectable(
                         selected = selected,
                         onClick = { onModeSelected(mode) },
                         role = Role.Tab
                     )
-                    .padding(vertical = 9.dp)
+                    .padding(horizontal = 10.dp, vertical = 7.dp)
                     .testTag("MainModeTab_${mode.name}"),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = mode.label(),
-                    maxLines = 1,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = contentColor,
-                    textAlign = TextAlign.Center
-                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Icon(
+                        imageVector = mode.icon(),
+                        contentDescription = null,
+                        modifier = Modifier.height(19.dp),
+                        tint = contentColor
+                    )
+                    Text(
+                        text = mode.shortLabel(),
+                        maxLines = 1,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = contentColor,
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
         }
     }
+}
+
+private fun MainMode.icon() = when (this) {
+    MainMode.SPEED -> Icons.Filled.Speed
+    MainMode.POSITION -> Icons.Filled.LocationOn
+    MainMode.PUSH_PULL -> Icons.Filled.SwapHoriz
+    MainMode.CRADLE -> Icons.Filled.Replay
+}
+
+private fun MainMode.shortLabel(): String = when (this) {
+    MainMode.SPEED -> "速度"
+    MainMode.POSITION -> "位置"
+    MainMode.PUSH_PULL -> "推拉"
+    MainMode.CRADLE -> "摇篮"
 }
 
 internal fun MainMode.label(): String = when (this) {

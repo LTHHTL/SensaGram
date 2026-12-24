@@ -23,12 +23,16 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
@@ -47,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -58,6 +63,7 @@ fun StreamControllerButton(
     isStreaming: Boolean,
     modifier: Modifier = Modifier,
     buttonSize: Dp = 100.dp,
+    wide: Boolean = false,
     onStartSubmit: () -> Unit,
     onStopSubmit: () -> Unit
 ) {
@@ -75,15 +81,25 @@ fun StreamControllerButton(
 
         Button(
             modifier = Modifier
-                .size(buttonSize)
+                .then(
+                    if (wide) Modifier
+                        .fillMaxWidth()
+                        .height(68.dp)
+                    else Modifier.size(buttonSize)
+                )
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
                 }
                 .align(alignment = Alignment.Center),
-            shape = CircleShape,
+            shape = if (wide) RoundedCornerShape(22.dp) else CircleShape,
             interactionSource = interactionSource,
-            colors = if (isStreaming) {
+            colors = if (wide && isStreaming) {
+                ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                )
+            } else if (isStreaming) {
                 ButtonDefaults.buttonColors(
                     containerColor = stopButtonBlue,
                     contentColor = onStopButtonBlue
@@ -91,10 +107,11 @@ fun StreamControllerButton(
             } else {
                 ButtonDefaults.buttonColors()
             },
-            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+            contentPadding = if (wide) PaddingValues(horizontal = 18.dp, vertical = 8.dp)
+            else PaddingValues(horizontal = 8.dp, vertical = 4.dp),
             elevation = ButtonDefaults.buttonElevation(
-                defaultElevation = 10.dp,
-                pressedElevation = 3.dp
+                defaultElevation = if (wide) 2.dp else 10.dp,
+                pressedElevation = if (wide) 0.dp else 3.dp
             ),
             onClick = {
 
@@ -105,23 +122,60 @@ fun StreamControllerButton(
             }
 
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Icon(
-                    imageVector = if (isStreaming) Icons.Filled.Stop else Icons.Filled.PlayArrow,
-                    contentDescription = null,
-                    modifier = Modifier.size(25.dp)
-                )
-                Text(
-                    text = if (isStreaming) "停止" else "开始推送",
-                    style = MaterialTheme.typography.labelLarge
-                )
+            if (wide) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Icon(
+                        imageVector = if (isStreaming) Icons.Filled.Stop else Icons.Filled.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = if (isStreaming) "停止" else "开始推送",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = if (isStreaming) "传感器数据正在发送" else "向目标设备发送传感器数据",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isStreaming) MaterialTheme.colorScheme.onSurfaceVariant
+                            else MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
+                        )
+                    }
+                    if (isStreaming) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp).testTag("CircularProgressIndicator"),
+                            color = MaterialTheme.colorScheme.primary,
+                            strokeWidth = 2.dp
+                        )
+                    }
+                }
+            } else {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Icon(
+                        imageVector = if (isStreaming) Icons.Filled.Stop else Icons.Filled.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(25.dp)
+                    )
+                    Text(
+                        text = if (isStreaming) "停止" else "开始推送",
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
             }
         }
 
-        if (isStreaming)
+        if (isStreaming && !wide)
             CircularProgressIndicator(
                 modifier = Modifier
                     .size(buttonSize + 14.dp)
