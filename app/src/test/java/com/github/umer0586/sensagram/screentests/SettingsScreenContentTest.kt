@@ -9,7 +9,6 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.github.umer0586.sensagram.ui.screens.settings.SettingsScreenContent
 import com.github.umer0586.sensagram.ui.screens.settings.SettingsScreenUiState
@@ -134,7 +133,7 @@ class SettingsScreenContentTest {
         composeTestRule.onNodeWithTag("SamplingRateDetail")
             .assertIsDisplayed()
 
-        composeTestRule.onNodeWithText("取消").performClick()
+        composeTestRule.onNodeWithTag("CancelButton-传感器采样间隔").performClick()
         composeTestRule.onNodeWithTag("TextField").assertDoesNotExist()
 
     }

@@ -134,6 +134,7 @@ fun EditTextPreference(
                         }
 
                         TextButton(
+                            modifier = Modifier.testTag("CancelButton-$title"),
                             onClick = { onCancelledPressed?.invoke() }
                         ) {
                             Text("取消")
