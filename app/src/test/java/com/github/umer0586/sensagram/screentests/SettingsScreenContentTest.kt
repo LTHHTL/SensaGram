@@ -135,7 +135,11 @@ class SettingsScreenContentTest {
             .assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("CancelButton-传感器采样间隔").performClick()
-        composeTestRule.onNodeWithTag("TextField").assertDoesNotExist()
+        composeTestRule.onNode(
+            hasContentDescription("编辑") and
+                hasClickAction() and
+                hasAnyAncestor(hasTestTag("SamplingRate"))
+        ).assertIsDisplayed()
 
     }
 
